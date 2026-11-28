@@ -24,6 +24,7 @@ import {
   showCueBrowserNotification,
   speakText,
 } from '@/adapters/webVoice';
+import { AuthPanel } from '@/components/AuthPanel';
 import { DynamicCard } from '@/components/cards/DynamicCard';
 import type { ActiveReminderAlert } from '@/demo/reminders';
 import { cueifyClient, type EnvStatus } from '@/lib/apiClient';
@@ -47,8 +48,8 @@ const LANGUAGE_OPTIONS = [
 ];
 
 export default function CueHomePage() {
-  const userId = 'demo-student';
   const [user, setUser] = useState<User | null>(null);
+  const userId = user?.id ?? 'demo-student';
   const [board, setBoard] = useState<BoardViews>({
     pending: [],
     dueThisWeek: [],
@@ -60,7 +61,7 @@ export default function CueHomePage() {
   const [agentJobs, setAgentJobs] = useState<AgentJob[]>([]);
   const [simWhatsApp, setSimWhatsApp] = useState<SimulatedWhatsAppMessage[]>([]);
   const [envStatus, setEnvStatus] = useState<EnvStatus>({
-    mode: 'local-demo',
+    mode: cueifyClient.isRemoteServer() ? 'server' : 'local-demo',
     llmConfigured: false,
     sarvamConfigured: false,
     googleOAuthConfigured: false,
@@ -69,6 +70,8 @@ export default function CueHomePage() {
   });
 
   const [selectedLang, setSelectedLang] = useState('hi-IN');
+  const selectedLangRef = useRef(selectedLang);
+  selectedLangRef.current = selectedLang;
   const [activeTab, setActiveTab] = useState<'pending' | 'dueThisWeek' | 'done'>('pending');
   const [activePanel, setActivePanel] = useState<'board' | 'whatsapp' | 'settings'>('board');
 
@@ -101,7 +104,7 @@ export default function CueHomePage() {
 
   const fetchState = useCallback(async () => {
     try {
-      const data = await cueifyClient.getState(userId);
+      const data = await cueifyClient.getState('demo-student');
       setUser(data.user);
       setBoard(data.board);
       setReminderLogs(data.reminderLogs);
@@ -110,17 +113,12 @@ export default function CueHomePage() {
       if (data.envStatus) setEnvStatus(data.envStatus);
       if (data.user?.language) setSelectedLang(data.user.language);
     } catch {
-      // keep existing UI state on transient error
+      // Unauthenticated in remote server mode -> clear user so AuthPanel shows
+      if (cueifyClient.isRemoteServer()) {
+        setUser(null);
+      }
     }
   }, []);
-
-  useEffect(() => {
-    void fetchState();
-    return () => {
-      cancelListenRef.current?.();
-      callControllerRef.current?.stop();
-    };
-  }, [fetchState]);
 
   const speakWithNotice = useCallback(
     (line: string, lang: string) => {
@@ -136,7 +134,52 @@ export default function CueHomePage() {
     []
   );
 
+  useEffect(() => {
+    let active = true;
+    let unsub: (() => void) | undefined;
+
+    void (async () => {
+      await cueifyClient.completeGoogleExchangeIfPresent();
+      if (!active) return;
+      await fetchState();
+    })();
+
+    return () => {
+      active = false;
+      unsub?.();
+      cancelListenRef.current?.();
+      callControllerRef.current?.stop();
+    };
+  }, [fetchState]);
+
+  useEffect(() => {
+    if (!cueifyClient.isRemoteServer() || !user) return;
+    let cancelled = false;
+    let unsub = () => {};
+    void cueifyClient
+      .subscribeEvents((ev) => {
+        if (ev.type === 'board_updated') {
+          void fetchState();
+        } else if (ev.type === 'reminder_alert') {
+          const payload = ev.data as { alert?: ActiveReminderAlert };
+          if (payload.alert) {
+            setActiveAlerts((prev) => [payload.alert!, ...prev].slice(0, 5));
+            speakWithNotice(payload.alert.spokenLine, selectedLangRef.current);
+          }
+        }
+      })
+      .then((cleanup) => {
+        if (cancelled) cleanup();
+        else unsub = cleanup;
+      });
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, [fetchState, speakWithNotice, user]);
+
   const checkReminders = useCallback(async () => {
+    if (cueifyClient.isRemoteServer() && !user) return;
     try {
       const data = await cueifyClient.tickReminders(userId);
       setBoard(data.board);
@@ -150,7 +193,7 @@ export default function CueHomePage() {
         });
         const first = data.alerts[0];
         if (first.channel === 'web_spoken' || first.channel === 'in_app_call_ring') {
-          speakWithNotice(first.spokenLine, selectedLang);
+          speakWithNotice(first.spokenLine, selectedLangRef.current);
         }
         if (first.channel === 'browser_notification' || first.channel === 'in_app_call_ring') {
           showCueBrowserNotification('Cueify Reminder', first.message);
@@ -159,14 +202,15 @@ export default function CueHomePage() {
     } catch {
       // keep UI responsive on transient tick error
     }
-  }, [selectedLang, speakWithNotice]);
+  }, [speakWithNotice, user, userId]);
 
   useEffect(() => {
+    if (cueifyClient.isRemoteServer() && !user) return;
     const id = setInterval(() => {
       void checkReminders();
     }, 15000);
     return () => clearInterval(id);
-  }, [checkReminders]);
+  }, [checkReminders, user]);
 
   const sendToCore = useCallback(
     async (payload: {
@@ -835,6 +879,12 @@ export default function CueHomePage() {
       {/* Settings, Privacy, Logs & Mock Plans */}
       {activePanel === 'settings' && (
         <section className="space-y-4">
+          <AuthPanel
+            isRemoteServer={envStatus.mode === 'server'}
+            googleOAuthConfigured={envStatus.googleOAuthConfigured}
+            user={user}
+            onAuthenticated={() => void fetchState()}
+          />
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <h2 className="mb-3 text-lg font-extrabold text-slate-900">Channels &amp; Quiet Hours</h2>
             <div className="space-y-3 text-sm">

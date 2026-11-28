@@ -28,25 +28,47 @@ export interface AppStateResponse {
   envStatus: EnvStatus;
 }
 
+const TOKEN_STORAGE_KEY = 'cueify_bearer_token';
+const WA_POLL_SECRET_KEY = 'cueify_wa_poll_secret';
+
 export function getApiBaseUrl(): string {
   return (process.env.NEXT_PUBLIC_CUEIFY_API_URL || '').trim().replace(/\/$/, '');
 }
 
-function buildUrl(path: string): string {
-  const base = getApiBaseUrl();
-  if (!base) {
-    return `/api/demo${path}`;
+function getBearerToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
+}
+
+export function setBearerToken(token: string | null): void {
+  if (typeof window === 'undefined') return;
+  if (token) {
+    window.sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+  } else {
+    window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
   }
+}
+
+function buildApiUrl(path: string): string {
+  const base = getApiBaseUrl();
+  if (!base) return `/api/demo${path}`;
   return `${base}/api${path}`;
 }
 
-async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+function buildAuthUrl(path: string): string {
   const base = getApiBaseUrl();
-  const res = await fetch(buildUrl(path), {
+  return `${base}/auth${path}`;
+}
+
+async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const base = getApiBaseUrl();
+  const bearer = base ? getBearerToken() : null;
+  const res = await fetch(url, {
     ...init,
     credentials: base ? 'include' : 'same-origin',
     headers: {
       'Content-Type': 'application/json',
+      ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
       ...(init?.headers ?? {}),
     },
   });
@@ -68,10 +90,128 @@ export const cueifyClient = {
     return Boolean(getApiBaseUrl());
   },
 
-  async getState(userId: string): Promise<AppStateResponse> {
-    const data = await requestJson<AppStateResponse>(`/state?userId=${encodeURIComponent(userId)}`, {
-      cache: 'no-store',
+  getGoogleAuthUrl(): string | null {
+    const base = getApiBaseUrl();
+    return base ? buildAuthUrl('/google') : null;
+  },
+
+  async getAuthMe(): Promise<{ authenticated: boolean; requireAuth: boolean; user: User | null }> {
+    if (!getApiBaseUrl()) {
+      return { authenticated: false, requireAuth: false, user: null };
+    }
+    return requestJson(buildAuthUrl('/me'), { cache: 'no-store' });
+  },
+
+  startEmailOtp(email: string) {
+    return requestJson<{ challengeId: string; expiresAt: string; delivery: string }>(
+      buildAuthUrl('/email/start'),
+      { method: 'POST', body: JSON.stringify({ email }) }
+    );
+  },
+
+  async verifyEmailOtp(challengeId: string, code: string) {
+    const res = await requestJson<{ ok: boolean; user: User; token: string }>(
+      buildAuthUrl('/email/verify'),
+      { method: 'POST', body: JSON.stringify({ challengeId, code }) }
+    );
+    if (res.token) setBearerToken(res.token);
+    return res;
+  },
+
+  async startWhatsAppAuth(mode: 'link' | 'login') {
+    const res = await requestJson<{
+      challengeId: string;
+      code: string;
+      pollSecret?: string;
+      whatsappLink: string | null;
+      expiresAt: string;
+    }>(buildAuthUrl('/whatsapp/start'), { method: 'POST', body: JSON.stringify({ mode }) });
+    if (typeof window !== 'undefined' && res.pollSecret) {
+      window.sessionStorage.setItem(WA_POLL_SECRET_KEY, res.pollSecret);
+    }
+    return res;
+  },
+
+  async pollWhatsAppAuth(challengeId: string) {
+    const pollSecret =
+      typeof window !== 'undefined' ? window.sessionStorage.getItem(WA_POLL_SECRET_KEY) || undefined : undefined;
+    const res = await requestJson<{ verified: boolean; user?: User; token?: string }>(
+      buildAuthUrl('/whatsapp/poll'),
+      { method: 'POST', body: JSON.stringify({ challengeId, pollSecret }) }
+    );
+    if (res.verified) {
+      if (typeof window !== 'undefined') window.sessionStorage.removeItem(WA_POLL_SECRET_KEY);
+      if (res.token) setBearerToken(res.token);
+    }
+    return res;
+  },
+
+  async completeGoogleExchangeIfPresent(): Promise<boolean> {
+    if (typeof window === 'undefined' || !getApiBaseUrl()) return false;
+    const hash = window.location.hash;
+    if (!hash.includes('oauth_challenge=')) return false;
+    const params = new URLSearchParams(hash.slice(1));
+    const challengeId = params.get('oauth_challenge');
+    const exchangeCode = params.get('oauth_code');
+    if (!challengeId || !exchangeCode) return false;
+
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    try {
+      const res = await requestJson<{ ok: boolean; token?: string }>(buildAuthUrl('/google/exchange'), {
+        method: 'POST',
+        body: JSON.stringify({ challengeId, exchangeCode }),
+      });
+      if (res.token) setBearerToken(res.token);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  async logout() {
+    if (getApiBaseUrl()) {
+      await requestJson(buildAuthUrl('/logout'), { method: 'POST', body: JSON.stringify({}) });
+    }
+    setBearerToken(null);
+  },
+
+  async subscribeEvents(onEvent: (event: { type: string; data: unknown }) => void): Promise<() => void> {
+    const base = getApiBaseUrl();
+    if (!base || typeof EventSource === 'undefined') return () => {};
+    let ticketQuery = '';
+    try {
+      const t = await requestJson<{ ticket: string }>(buildApiUrl('/events/ticket'), {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      if (t.ticket) ticketQuery = `?ticket=${encodeURIComponent(t.ticket)}`;
+    } catch {
+      return () => {};
+    }
+
+    const es = new EventSource(`${base}/api/events${ticketQuery}`, { withCredentials: true });
+    es.addEventListener('board_updated', (ev) => {
+      try {
+        onEvent({ type: 'board_updated', data: JSON.parse((ev as MessageEvent).data) });
+      } catch {
+        onEvent({ type: 'board_updated', data: {} });
+      }
     });
+    es.addEventListener('reminder_alert', (ev) => {
+      try {
+        onEvent({ type: 'reminder_alert', data: JSON.parse((ev as MessageEvent).data) });
+      } catch {
+        // ignore
+      }
+    });
+    return () => es.close();
+  },
+
+  async getState(userId: string): Promise<AppStateResponse> {
+    const data = await requestJson<AppStateResponse>(
+      buildApiUrl(`/state?userId=${encodeURIComponent(userId)}`),
+      { cache: 'no-store' }
+    );
     return {
       ...data,
       envStatus: {
@@ -100,14 +240,14 @@ export const cueifyClient = {
       reminderLogs: ReminderLog[];
       agentJobs: AgentJob[];
       simWhatsApp: SimulatedWhatsAppMessage[];
-    }>('/message', {
+    }>(buildApiUrl('/message'), {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   },
 
   updateSettings(payload: Record<string, unknown>) {
-    return requestJson<{ user: User }>('/settings', {
+    return requestJson<{ user: User }>(buildApiUrl('/settings'), {
       method: 'PATCH',
       body: JSON.stringify(payload),
     });
@@ -119,7 +259,7 @@ export const cueifyClient = {
       board: BoardViews;
       reminderLogs: ReminderLog[];
       simWhatsApp: SimulatedWhatsAppMessage[];
-    }>('/reminders/tick', {
+    }>(buildApiUrl('/reminders/tick'), {
       method: 'POST',
       body: JSON.stringify({ userId }),
     });
@@ -131,7 +271,7 @@ export const cueifyClient = {
       user: User;
       board: BoardViews;
       simWhatsApp: SimulatedWhatsAppMessage[];
-    }>('/whatsapp/simulate', {
+    }>(buildApiUrl('/whatsapp/simulate'), {
       method: 'POST',
       body: JSON.stringify(payload),
     });

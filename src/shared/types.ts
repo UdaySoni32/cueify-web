@@ -23,9 +23,16 @@ export interface QuietHours {
   end: string;   // HH:mm in Asia/Kolkata
 }
 
+export type PlanTier = 'free' | 'trial' | 'student' | 'voice_pro' | 'power';
+
 export interface User {
   id: string;
   phone: string;
+  phone_verified_at?: string | null;
+  email?: string | null;
+  email_verified_at?: string | null;
+  timezone?: string;
+  plan_tier?: PlanTier;
   name: string;
   language: string;
   primary_channel: Channel;
