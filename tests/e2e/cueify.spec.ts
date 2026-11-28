@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('Cueify Web Phase 2 Verification', () => {
-  test('renders Wispr Flow Dictation Pad, runs single + batch brain-dump capture, and renders Plans Preview', async ({ page }) => {
+test.describe('Cueify Home, Workspace & Analysis Verification', () => {
+  test('renders cueify.in home, runs single + batch brain-dump capture, inspects Settings, and verifies /analysis live metrics', async ({ page }) => {
     const consoleErrors: string[] = [];
     page.on('pageerror', (err) => consoleErrors.push(err.message));
     page.on('console', (msg) => {
@@ -9,7 +9,7 @@ test.describe('Cueify Web Phase 2 Verification', () => {
     });
 
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Cueify' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Cueify/i })).toBeVisible();
     await expect(page.getByTestId('task-board-list')).toBeVisible();
 
     const consentBtn = page.getByRole('button', { name: /Allow Voice/i });
@@ -33,8 +33,37 @@ test.describe('Cueify Web Phase 2 Verification', () => {
     await page.getByRole('button', { name: /Save 2 Tasks/i }).click();
     await expect(page.getByTestId('task-board-list')).toContainText('Library book return');
 
-    // 3. Settings shows Key not set & Plans preview
+    // 3. Navigate to /analysis and verify live project analysis metrics render accurately
+    await page.getByTestId('nav-analysis-link').click();
+    await expect(page).toHaveURL(/\/analysis$/);
+    await expect(page.getByRole('heading', { name: /Cueify Project Analysis/i })).toBeVisible();
+    await expect(page.getByTestId('analysis-dashboard-content')).toBeVisible();
+    await expect(page.getByText('Execution Health')).toBeVisible();
+    await expect(page.getByText(/7-Day Task Capture & Completion/i)).toBeVisible();
+    await expect(page.getByText(/Plan Quotas & AI Cost Guardrails/i)).toBeVisible();
+    await expect(page.getByText(/Launch & Integration Readiness/i)).toBeVisible();
+
+    // Check mobile responsive fit (no horizontal page overflow on 390x844)
+    const analysisOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    );
+    expect(analysisOverflow).toBe(false);
+
+    await page.getByTestId('refresh-analysis-btn').click();
+    await expect(page.getByTestId('analysis-dashboard-content')).toBeVisible();
+
+    // 4. Return Home, check Settings (Key not set, Wispr Link card, Plans preview) & Delete My Data
+    await page.getByRole('link', { name: /Open Voice Studio/i }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByTestId('task-board-list')).toBeVisible();
+
+    const homeOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    );
+    expect(homeOverflow).toBe(false);
+
     await page.getByRole('button', { name: /Settings/i }).click();
+    await expect(page.getByText(/Link Wispr Flow MCP Account/i)).toBeVisible();
     await expect(page.getByText(/Key not set/i).first()).toBeVisible();
     await expect(page.getByText(/Starter \/ Student/i)).toBeVisible();
     await page.getByTestId('delete-my-data-btn').click();

@@ -1,4 +1,5 @@
 import type { ActiveReminderAlert } from '@/demo/reminders';
+import type { AnalyticsReport } from '@/shared/analytics-types';
 import type { BoardViews } from '@/shared/board-types';
 import type {
   AgentJob,
@@ -314,6 +315,12 @@ export const cueifyClient = {
 
   getPlans(userId: string) {
     return requestJson<PlansResponse>(buildApiUrl(`/plans?userId=${encodeURIComponent(userId)}`), {
+      cache: 'no-store',
+    });
+  },
+
+  getAnalytics(userId: string) {
+    return requestJson<AnalyticsReport>(buildApiUrl(`/analytics?userId=${encodeURIComponent(userId)}`), {
       cache: 'no-store',
     });
   },

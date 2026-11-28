@@ -34,10 +34,7 @@ export function DynamicCard({ card, onAction, disabled }: DynamicCardProps) {
   const onActionRef = useRef(onAction);
   onActionRef.current = onAction;
 
-  const [processorError, setProcessorError] = useState(false);
-
-  const processor = useMemo(() => {
-    setProcessorError(false);
+  const { processor, hasError } = useMemo(() => {
     const p = new MessageProcessor(
       [cueA2uiCatalog],
       (action) => {
@@ -45,13 +42,14 @@ export function DynamicCard({ card, onAction, disabled }: DynamicCardProps) {
       },
       { version: 'v1.0' }
     );
+    let failed = false;
     try {
       p.processMessages(card.messages as unknown as ProcessableMessage[]);
     } catch (err) {
       console.error('[A2UI] Failed to process card messages, using fallback:', err);
-      setProcessorError(true);
+      failed = true;
     }
-    return p;
+    return { processor: p, hasError: failed };
   }, [card]);
 
   const [surfaces, setSurfaces] = useState(() => Array.from(processor.model.surfacesMap.values()));
@@ -71,7 +69,7 @@ export function DynamicCard({ card, onAction, disabled }: DynamicCardProps) {
   const fallback = <FallbackCardRenderer card={card} onAction={onAction} disabled={disabled} />;
 
   // Batch review uses interactive per-task checkboxes in FallbackCardRenderer
-  if (card.cardType === 'batch_confirmation' || processorError || surfaces.length === 0) {
+  if (card.cardType === 'batch_confirmation' || hasError || surfaces.length === 0) {
     return fallback;
   }
 
