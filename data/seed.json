@@ -1,0 +1,79 @@
+{
+  "users": [
+    {
+      "id": "demo-student",
+      "phone": "+919876543210",
+      "name": "Aarav",
+      "language": "hi-IN",
+      "primary_channel": "web",
+      "fallback_channel": "whatsapp_text",
+      "whatsapp_opt_in": true,
+      "last_whatsapp_inbound_at": null,
+      "quiet_hours": {
+        "enabled": true,
+        "start": "23:00",
+        "end": "07:00"
+      },
+      "consent_given": false,
+      "consent_given_at": null
+    }
+  ],
+  "tasks": [
+    {
+      "id": "task-seed-1",
+      "user_id": "demo-student",
+      "title": "Submit DBMS assignment",
+      "note": "Kal shaam tak DBMS assignment submit karna hai, professor ne portal par deadline dali hai",
+      "language": "hinglish",
+      "due_at_offset_hours": 24,
+      "importance": "critical",
+      "status": "pending",
+      "type": "personal",
+      "snoozed_until": null,
+      "last_reminded_at": null,
+      "reminder_count": 0
+    },
+    {
+      "id": "task-seed-2",
+      "user_id": "demo-student",
+      "title": "Physics lab manual print",
+      "note": "What did I say about the physics lab: bring signed observation notebook and printed circuit diagram for viva",
+      "language": "en-IN",
+      "due_at_offset_hours": 48,
+      "importance": "important",
+      "status": "pending",
+      "type": "personal",
+      "snoozed_until": null,
+      "last_reminded_at": null,
+      "reminder_count": 0
+    },
+    {
+      "id": "task-seed-3",
+      "user_id": "demo-student",
+      "title": "Buy hostel mess coupon",
+      "note": "Mess counter se agle mahine ka coupon lena hai",
+      "language": "hinglish",
+      "due_at_offset_hours": 72,
+      "importance": "normal",
+      "status": "pending",
+      "type": "personal",
+      "snoozed_until": null,
+      "last_reminded_at": null,
+      "reminder_count": 0
+    },
+    {
+      "id": "task-seed-4",
+      "user_id": "demo-student",
+      "title": "Operating Systems quiz prep",
+      "note": "Completed chapters 1 to 3 deadlock notes revision",
+      "language": "en-IN",
+      "due_at_offset_hours": -18,
+      "importance": "important",
+      "status": "done",
+      "type": "personal",
+      "snoozed_until": null,
+      "last_reminded_at": null,
+      "reminder_count": 1
+    }
+  ]
+}

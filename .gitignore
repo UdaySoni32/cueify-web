@@ -1,0 +1,11 @@
+node_modules/
+.next/
+.env
+.env.local
+data/*.db
+data/*.db-shm
+data/*.db-wal
+data/bridge-audit.jsonl
+test-results/
+playwright-report/
+tsconfig.tsbuildinfo

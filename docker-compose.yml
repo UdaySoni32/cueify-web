@@ -1,0 +1,16 @@
+services:
+  cueify-web:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+      - CUE_DB_PATH=/app/data/cueify-demo.db
+    volumes:
+      - cueify_demo_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  cueify_demo_data:
