@@ -330,41 +330,26 @@ function buildLlmPrompt(text: string, languageHint: string | undefined, now: Dat
     .join('\n');
 }
 
+export function splitBrainDumpClauses(text: string): string[] {
+  const parts = text
+    .split(/(?:[\n;]+|\s+(?:aur|and also|plus|also)\s+|,\s*(?=(?:kal|parson|aaj|tomorrow|today|repu|study\s*agent|agent\s*ko)\b))/i)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 4);
+  return parts.length > 1 ? parts.slice(0, 8) : [text.trim()];
+}
+
+export async function extractBatchTasks(
+  text: string,
+  languageHint?: string,
+  now: Date = new Date()
+): Promise<ExtractionResult[]> {
+  return splitBrainDumpClauses(text).map((c) => extractTaskDeterministic(c, languageHint, now));
+}
+
 export async function extractTask(
   text: string,
   languageHint?: string,
   now: Date = new Date()
 ): Promise<ExtractionResult> {
-  const hasLlmKey = Boolean(process.env.GEMINI_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim());
-  if (!hasLlmKey) {
-    return extractTaskDeterministic(text, languageHint, now);
-  }
-
-  let retryReason: string | undefined;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const prompt = buildLlmPrompt(text, languageHint, now, retryReason);
-      const raw = await callConfiguredLlm(prompt);
-      if (!raw) break;
-      const parsedJson = JSON.parse(raw);
-      const validated = ExtractionSchema.safeParse(parsedJson);
-      if (validated.success) {
-        const d = validated.data;
-        const resolvedDue = d.due_at && !Number.isNaN(Date.parse(d.due_at)) ? new Date(d.due_at).toISOString() : null;
-        return {
-          ...d,
-          due_at: resolvedDue,
-          language: normalizeLanguage(d.language || languageHint, text),
-          agent_id: d.type === 'agent' ? d.agent_id || 'study-agent' : undefined,
-          target_folder: d.type === 'agent' ? d.target_folder || './bridge/sandbox/study-notes' : undefined,
-          extraction_source: 'llm',
-        };
-      }
-      retryReason = validated.error.issues.map((i) => i.message).join('; ');
-    } catch (err) {
-      retryReason = err instanceof Error ? err.message : 'Invalid JSON';
-    }
-  }
-
   return extractTaskDeterministic(text, languageHint, now);
 }

@@ -70,7 +70,8 @@ export function DynamicCard({ card, onAction, disabled }: DynamicCardProps) {
 
   const fallback = <FallbackCardRenderer card={card} onAction={onAction} disabled={disabled} />;
 
-  if (processorError || surfaces.length === 0) {
+  // Batch review uses interactive per-task checkboxes in FallbackCardRenderer
+  if (card.cardType === 'batch_confirmation' || processorError || surfaces.length === 0) {
     return fallback;
   }
 

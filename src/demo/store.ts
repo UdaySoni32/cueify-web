@@ -171,6 +171,8 @@ function seedIfEmpty(db: DatabaseSync): void {
     upsertUserRow(db, {
       id: u.id,
       phone: u.phone ?? '+919876543210',
+      timezone: u.timezone ?? 'Asia/Kolkata',
+      plan_tier: u.plan_tier ?? 'free',
       name: u.name ?? 'Student',
       language: u.language ?? 'hi-IN',
       primary_channel: (u.primary_channel as Channel) ?? 'web',
@@ -215,6 +217,8 @@ export function defaultUser(id = 'demo-student'): User {
   return {
     id,
     phone: '+919876543210',
+    timezone: 'Asia/Kolkata',
+    plan_tier: 'free',
     name: 'Aarav',
     language: 'hi-IN',
     primary_channel: 'web',
@@ -231,6 +235,8 @@ function rowToUser(row: Record<string, unknown>): User {
   return {
     id: String(row.id),
     phone: String(row.phone),
+    timezone: 'Asia/Kolkata',
+    plan_tier: 'free',
     name: String(row.name),
     language: String(row.language),
     primary_channel: row.primary_channel as Channel,

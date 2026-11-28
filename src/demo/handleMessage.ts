@@ -9,11 +9,12 @@ import {
 import {
   buildAgentApprovalCard,
   buildAgentResultCard,
+  buildBatchConfirmationCard,
   buildClarifyingCard,
   buildTaskConfirmationCard,
   buildWeeklySummaryCard,
 } from './cards';
-import { extractTask, inferImportance, resolveDateTimeIST } from './extraction';
+import { extractBatchTasks, inferImportance, resolveDateTimeIST } from './extraction';
 import { isApprovalAllowedFromChannel, runApprovedAgentHandoff } from './handoff';
 import {
   buildConfirmationCopy,
@@ -208,6 +209,9 @@ export async function handleMessage(input: CoreInput): Promise<CoreOutput> {
 
   if (session.mode === 'awaiting_confirmation' && session.draft) {
     if (isVoiceAffirmative(rawText)) {
+      if (session.pending_card?.cardType === 'batch_confirmation' && session.pending_card.fallbackData.batchItems) {
+        return commitBatchTasks(user.id, session.pending_card.fallbackData.batchItems, detectedLang);
+      }
       return commitDraftTask(user.id, session.draft, input.channel, detectedLang);
     }
     if (isVoiceNegative(rawText)) {
@@ -313,8 +317,31 @@ export async function handleMessage(input: CoreInput): Promise<CoreOutput> {
     };
   }
 
-  // 8. Task Capture & Extraction
-  const extracted = await extractTask(rawText, input.languageHint || user.language, now);
+  // 8. Task Capture & Extraction (Single or Multi-Task Brain-Dump)
+  const batch = await extractBatchTasks(rawText, input.languageHint || user.language, now);
+  if (batch.length > 1 && input.channel !== 'whatsapp_text' && input.channel !== 'whatsapp_voice') {
+    const spoken =
+      detectedLang === 'hi-IN' || detectedLang === 'hinglish'
+        ? `Maine ${batch.length} tasks nikale hain. Save karne ke liye haan bolein ya button dabayein.`
+        : `I split that into ${batch.length} tasks. Review and tap Save to add them to your board.`;
+    const card = buildBatchConfirmationCard(batch, spoken);
+    saveSession({
+      user_id: user.id,
+      mode: 'awaiting_confirmation',
+      draft: batch[0],
+      pending_card: card,
+      updated_at: now.toISOString(),
+    });
+    return {
+      replyText: spoken,
+      spokenLine: spoken,
+      language: detectedLang,
+      languageTier: tier,
+      cards: [card],
+      taskChanges: {},
+    };
+  }
+  const extracted = batch[0];
 
   // Agent hand-off request: create 'waiting'/pending agent task + show explicit approval card (never auto-run)
   if (extracted.type === 'agent') {
@@ -489,6 +516,45 @@ function commitDraftTask(
   };
 }
 
+function commitBatchTasks(
+  userId: string,
+  items: NonNullable<NonNullable<import('./types').CueCardPayload>['fallbackData']['batchItems']>,
+  language: string
+): CoreOutput {
+  clearSession(userId);
+  const selected = items.filter((i) => i.selected !== false);
+  const created: Task[] = [];
+  for (const item of selected.slice(0, 8)) {
+    created.push(
+      createTask({
+        user_id: userId,
+        title: String(item.title || 'Untitled').slice(0, 140),
+        note: String(item.note || item.title || '').slice(0, 480),
+        language: String(item.language || language),
+        due_at: item.due_at ?? null,
+        importance: item.importance || 'normal',
+        status: 'pending',
+        type: item.type === 'agent' ? 'agent' : 'personal',
+        snoozed_until: null,
+        last_reminded_at: null,
+      })
+    );
+  }
+  const tier = getLanguageTier(language);
+  const reply =
+    language === 'hi-IN' || language === 'hinglish'
+      ? `${created.length} tasks board par save ho gaye.`
+      : `Saved ${created.length} task(s) to your board.`;
+  return {
+    replyText: reply,
+    spokenLine: reply,
+    language,
+    languageTier: tier,
+    cards: [],
+    taskChanges: { created },
+  };
+}
+
 async function executeAgentApproval(
   userId: string,
   task: Task,
@@ -553,7 +619,8 @@ async function handleAction(
   }
 
   if (action.name === 'confirm_task' && session.draft) {
-    const editedTitle = typeof ctx.title === 'string' && ctx.title.trim() ? ctx.title.trim() : session.draft.title;
+    const editedTitle =
+      typeof ctx.title === 'string' && ctx.title.trim() ? ctx.title.trim().slice(0, 140) : session.draft.title;
     const editedDueRaw = typeof ctx.due_at === 'string' ? ctx.due_at.trim() : undefined;
     const editedDue =
       editedDueRaw === ''
@@ -577,6 +644,37 @@ async function handleAction(
       input.channel,
       language
     );
+  }
+
+  if (action.name === 'confirm_batch') {
+    if (session.mode !== 'awaiting_confirmation' || session.pending_card?.cardType !== 'batch_confirmation') {
+      const msg = 'No active batch draft to save.';
+      return { replyText: msg, spokenLine: msg, language, languageTier: tier, cards: [], taskChanges: {} };
+    }
+    const rawItems = Array.isArray(ctx.items)
+      ? ctx.items
+      : session.pending_card.fallbackData.batchItems ?? [];
+    const items = rawItems
+      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+      .slice(0, 8)
+      .map((item, idx) => ({
+        id: typeof item.id === 'string' ? item.id : `b_${idx}`,
+        title: typeof item.title === 'string' && item.title.trim() ? item.title.trim().slice(0, 140) : 'Untitled',
+        due_at:
+          typeof item.due_at === 'string' && !Number.isNaN(Date.parse(item.due_at))
+            ? new Date(item.due_at).toISOString()
+            : null,
+        importance: (
+          item.importance === 'normal' || item.importance === 'important' || item.importance === 'critical'
+            ? item.importance
+            : 'normal'
+        ) as Importance,
+        language: typeof item.language === 'string' && item.language ? item.language : language,
+        note: typeof item.note === 'string' ? item.note.slice(0, 480) : String(item.title || '').slice(0, 480),
+        type: (item.type === 'agent' ? 'agent' : 'personal') as 'personal' | 'agent',
+        selected: item.selected !== false,
+      }));
+    return commitBatchTasks(userId, items, language);
   }
 
   if (action.name === 'cancel_task') {

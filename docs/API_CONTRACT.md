@@ -1,34 +1,23 @@
-# Cueify Web <-> Server API Contract (`v1`)
+# Cueify Web <-> Server API Contract (`v2` — Phases 0–2)
 
-`cueify-web` communicates with `cueify-server` using `NEXT_PUBLIC_CUEIFY_API_URL` (e.g. `http://127.0.0.1:4000` in dev, `https://api.cueify.in` in production). When `NEXT_PUBLIC_CUEIFY_API_URL` is unset, `cueify-web` falls back to `/api/demo/*` for zero-key standalone Docker execution.
+`cueify-web` communicates with `cueify-server` using `NEXT_PUBLIC_CUEIFY_API_URL`. When unset, `cueify-web` routes to `/api/demo/*` for zero-key standalone Docker execution.
 
-## Endpoints
+## Auth Endpoints (`/auth`)
+- `GET /auth/me` -> `{ authenticated, requireAuth, user }`
+- `GET /auth/google` & `GET /auth/google/callback` & `POST /auth/google/exchange`
+- `POST /auth/email/start` (`{ email }`) & `POST /auth/email/verify` (`{ challengeId, code }`)
+- `POST /auth/whatsapp/start` (`{ mode: 'link' | 'login' }`) & `POST /auth/whatsapp/poll` (`{ challengeId, pollSecret }`)
+- `POST /auth/logout`
 
-### `GET /health`
-Returns `{ ok: true, service: "cueify-server", phase: number }`.
-
-### `GET /api/state?userId=<id>`
-Returns `{ user, tasks, board, reminderLogs, agentJobs, simWhatsApp, session, envStatus }`.
-
-### `POST /api/message`
-Body:
-```json
-{
-  "userId": "string",
-  "channel": "web | call",
-  "text": "string",
-  "languageHint": "hi-IN | en-IN | te-IN | ...",
-  "action": { "name": "string", "context": {}, "source": "tap | voice" }
-}
-```
-Returns `{ output: CoreOutput, user, tasks, board, reminderLogs, agentJobs, simWhatsApp, session }`.
-`output.cards` contains official A2UI `v1.0` message envelopes (`createSurface`, `updateComponents`, `updateDataModel`) targeting catalog `https://cue.local/catalogs/v1.json`, plus `fallbackData`.
-
-### `PATCH /api/settings`
-Updates `language`, `primary_channel`, `fallback_channel`, `whatsapp_opt_in`, `quiet_hours`, `consent_given`, `phone`.
-
-### `POST /api/reminders/tick`
-Runs the reminder engine and returns `{ alerts, logsCreated, tasks, board, reminderLogs, simWhatsApp }`.
-
-### `POST /api/whatsapp/simulate`
-Simulates inbound WhatsApp `text` or `voice_note` transcript through `handleMessage` and returns `{ output, user, tasks, board, simWhatsApp }`.
+## Core, Voice & Sync Endpoints (`/api`)
+- `GET /health`
+- `POST /api/events/ticket` & `GET /api/events?ticket=...` (SSE `board_updated`, `reminder_alert`)
+- `POST /api/push/subscribe` (Web Push VAPID subscription)
+- `GET /api/state`
+- `POST /api/message` (single + multi-task batch brain-dump extraction, `confirm_batch`, A2UI v1.0 cards)
+- `PATCH /api/settings`
+- `POST /api/reminders/tick`
+- `POST /api/stt` (`{ audioBase64, mimeType, durationSeconds, languageHint }` -> Sarvam AI `saarika`/`saaras` or Groq Whisper)
+- `POST /api/wispr/token` & `POST /api/wispr/sync` (Wispr Flow MCP OAuth client -> `https://api.wisprflow.ai/connect/mcp`)
+- `GET /api/plans` (approximate preview plans + usage counters; `paymentsEnabled: false`)
+- `GET|POST /api/whatsapp/webhook` & `POST /api/whatsapp/simulate` (non-prod only)

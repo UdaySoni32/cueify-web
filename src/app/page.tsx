@@ -16,6 +16,7 @@ import {
   Trash2,
   Volume2,
 } from 'lucide-react';
+import { startAudioClipRecorder } from '@/adapters/audioRecorder';
 import { startCallModeLoop, type CallModeController } from '@/adapters/callMode';
 import {
   getSpeechSupportStatus,
@@ -26,8 +27,9 @@ import {
 } from '@/adapters/webVoice';
 import { AuthPanel } from '@/components/AuthPanel';
 import { DynamicCard } from '@/components/cards/DynamicCard';
+import { WisprDictationPad } from '@/components/WisprDictationPad';
 import type { ActiveReminderAlert } from '@/demo/reminders';
-import { cueifyClient, type EnvStatus } from '@/lib/apiClient';
+import { cueifyClient, type EnvStatus, type PlansResponse } from '@/lib/apiClient';
 import type { BoardViews } from '@/shared/board-types';
 import { formatDueHuman, getLanguageTier } from '@/shared/language';
 import type {
@@ -76,11 +78,11 @@ export default function CueHomePage() {
   const [activePanel, setActivePanel] = useState<'board' | 'whatsapp' | 'settings'>('board');
 
   const [isListening, setIsListening] = useState(false);
+  const [useSarvamVoice, setUseSarvamVoice] = useState(false);
   const [isSending, setIsSending] = useState(false);
-  const [showTextFallback, setShowTextFallback] = useState(false);
-  const [textInput, setTextInput] = useState('');
+  const [plansData, setPlansData] = useState<PlansResponse | null>(null);
   const [assistantReply, setAssistantReply] = useState<string>(
-    'Tap the mic and say a task, ask what is due this week, or delegate study notes.'
+    'Tap the mic, or dictate multiple tasks at once in the Wispr Flow Pad below.'
   );
   const [voiceWarning, setVoiceWarning] = useState<string | null>(null);
   const [activeCards, setActiveCards] = useState<CueCardPayload[]>([]);
@@ -112,6 +114,10 @@ export default function CueHomePage() {
       setSimWhatsApp(data.simWhatsApp);
       if (data.envStatus) setEnvStatus(data.envStatus);
       if (data.user?.language) setSelectedLang(data.user.language);
+      void cueifyClient
+        .getPlans(data.user.id)
+        .then((p) => setPlansData(p))
+        .catch(() => {});
     } catch {
       // Unauthenticated in remote server mode -> clear user so AuthPanel shows
       if (cueifyClient.isRemoteServer()) {
@@ -254,7 +260,7 @@ export default function CueHomePage() {
         setIsSending(false);
       }
     },
-    [fetchState, selectedLang, speakWithNotice]
+    [fetchState, selectedLang, speakWithNotice, userId]
   );
 
   const handleMicPress = () => {
@@ -270,13 +276,40 @@ export default function CueHomePage() {
         selectedLang
       );
       setAssistantReply(
-        'Voice privacy consent needed: Cue never stores raw audio. Tap "Allow Voice" below or say "Haan / Yes".'
+        'Voice privacy consent needed: Cueify never stores raw audio. Tap "Allow Voice" below or say "Haan / Yes".'
       );
       return;
     }
 
+    if (useSarvamVoice) {
+      setIsListening(true);
+      setAssistantReply('Recording for Sarvam HD Voice... Tap again to stop.');
+      void startAudioClipRecorder({
+        onStop: async (clip) => {
+          setIsListening(false);
+          setAssistantReply('Transcribing via Sarvam AI...');
+          try {
+            const stt = await cueifyClient.transcribeAudio({
+              ...clip,
+              languageHint: selectedLang,
+            });
+            void sendToCore({ text: stt.transcript, channel: 'web' });
+          } catch (err) {
+            setAssistantReply(err instanceof Error ? err.message : 'Sarvam STT unavailable.');
+          }
+        },
+        onError: (friendly) => {
+          setIsListening(false);
+          setAssistantReply(friendly);
+        },
+      }).then((stopFn) => {
+        cancelListenRef.current = stopFn;
+      });
+      return;
+    }
+
     setIsListening(true);
-    setAssistantReply('Listening...');
+    setAssistantReply('Listening (Basic Browser Mic)...');
     cancelListenRef.current = listenOnce({
       language: selectedLang,
       onResult: (transcript) => {
@@ -286,12 +319,28 @@ export default function CueHomePage() {
       onError: (friendly) => {
         setIsListening(false);
         setAssistantReply(friendly);
-        setShowTextFallback(true);
       },
       onEnd: () => {
         setIsListening(false);
       },
     });
+  };
+
+  const handleSyncWisprNotes = async () => {
+    setIsSending(true);
+    try {
+      const res = await cueifyClient.syncWisprNotes();
+      if (res.cards && res.cards.length > 0) {
+        setActiveCards(res.cards);
+        setAssistantReply(res.replyText || 'Imported tasks from Wispr Flow notes.');
+      } else {
+        setAssistantReply(res.message || 'No new notes found in Wispr Flow.');
+      }
+    } catch (err) {
+      setAssistantReply(err instanceof Error ? err.message : 'Wispr MCP sync failed.');
+    } finally {
+      setIsSending(false);
+    }
   };
 
   const handleToggleCallMode = () => {
@@ -619,7 +668,7 @@ export default function CueHomePage() {
               </div>
             </div>
 
-            {/* Quick Voice Shortcuts & Text Fallback */}
+            {/* Voice Engine Toggle + Quick Voice Shortcuts */}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-1.5">
                 <button
@@ -646,42 +695,24 @@ export default function CueHomePage() {
               </div>
               <button
                 type="button"
-                onClick={() => setShowTextFallback((v) => !v)}
-                className="text-xs font-bold text-blue-700 underline"
+                onClick={() => setUseSarvamVoice((v) => !v)}
+                className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${
+                  useSarvamVoice
+                    ? 'border-blue-600 bg-blue-50 text-blue-900'
+                    : 'border-slate-300 bg-white text-slate-700'
+                }`}
               >
-                {showTextFallback ? 'Hide text input' : 'Type instead'}
+                {useSarvamVoice ? 'Mic: Sarvam HD' : 'Mic: Browser (Basic)'}
               </button>
             </div>
 
-            {showTextFallback && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!textInput.trim()) return;
-                  const val = textInput.trim();
-                  setTextInput('');
-                  void sendToCore({ text: val, channel: 'web' });
-                }}
-                className="mt-3 flex gap-2"
-              >
-                <input
-                  type="text"
-                  data-testid="fallback-text-input"
-                  value={textInput}
-                  onChange={(e) => setTextInput(e.target.value)}
-                  placeholder="Say or type e.g. Kal tak DBMS assignment submit karna hai, bahut zaroori"
-                  className="min-h-[44px] flex-1 rounded-xl border border-slate-300 px-3 text-sm text-slate-900"
-                />
-                <button
-                  type="submit"
-                  disabled={isSending}
-                  data-testid="fallback-send-btn"
-                  className="min-h-[44px] rounded-xl bg-slate-900 px-4 text-sm font-bold text-white"
-                >
-                  Send
-                </button>
-              </form>
-            )}
+            <WisprDictationPad
+              disabled={isSending}
+              isRemoteServer={envStatus.mode === 'server'}
+              wisprConnected={plansData?.wisprConnected}
+              onSubmitDictation={async (val) => Boolean(await sendToCore({ text: val, channel: 'web' }))}
+              onSyncWisprNotes={() => void handleSyncWisprNotes()}
+            />
           </section>
 
           {/* A2UI Dynamic Cards */}
@@ -998,19 +1029,30 @@ export default function CueHomePage() {
             </ul>
           </div>
 
-          {/* Could tier FR-20: Clearly labelled Mock Plans */}
+          {/* Plans Preview (Approximate, Payments Disabled) */}
           <div className="rounded-2xl border border-dashed border-slate-400 bg-slate-100 p-4">
             <div className="mb-2 flex items-center justify-between">
               <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-slate-900">
-                <Sparkles className="h-4 w-4 text-blue-700" /> Plans (Mock — Not Active)
+                <Sparkles className="h-4 w-4 text-blue-700" /> Plans (Approx. Preview — Payments Disabled)
               </h3>
               <span className="rounded bg-slate-300 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-800">
-                Mock Preview
+                Preview
               </span>
             </div>
-            <p className="text-xs text-slate-600">
-              Hypothesis for user feedback only (no payments built): Free 14-day trial -&gt; Student Rs 49/mo -&gt; Pro Rs 149/mo.
-            </p>
+            {plansData && (
+              <div className="mb-2 text-xs text-slate-700">
+                <p className="font-semibold">
+                  Usage: {plansData.usage.llmCallsToday} LLM today • {plansData.usage.sttSecondsMonth}s Sarvam STT this month
+                </p>
+                <ul className="mt-2 space-y-1">
+                  {plansData.plans.map((p) => (
+                    <li key={p.id} className="rounded-lg bg-white px-2.5 py-1.5">
+                      <strong>{p.name}</strong> (₹{p.priceInrMonthly}/mo) — {p.tagline}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         </section>
       )}

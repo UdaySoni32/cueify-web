@@ -10,6 +10,7 @@ export type LanguageTier = 'tested' | 'beta';
 
 export type CardType =
   | 'task_confirmation'
+  | 'batch_confirmation'
   | 'clarifying_question'
   | 'agent_approval'
   | 'agent_result'
@@ -21,9 +22,18 @@ export interface QuietHours {
   end: string;   // HH:mm in Asia/Kolkata
 }
 
+export type PlanTier = 'free' | 'trial' | 'student' | 'voice_pro' | 'power';
+
+export type AuthProvider = 'google' | 'email' | 'whatsapp_phone';
+
 export interface User {
   id: string;
   phone: string;
+  phone_verified_at?: string | null;
+  email?: string | null;
+  email_verified_at?: string | null;
+  timezone: string;
+  plan_tier: PlanTier;
   name: string;
   language: string;
   primary_channel: Channel;
@@ -33,6 +43,15 @@ export interface User {
   quiet_hours: QuietHours;
   consent_given: boolean;
   consent_given_at: string | null;
+}
+
+export interface UserIdentity {
+  id: string;
+  user_id: string;
+  provider: AuthProvider;
+  identifier: string;
+  verified_at: string;
+  created_at: string;
 }
 
 export interface Task {
@@ -48,6 +67,7 @@ export interface Task {
   created_at: string;
   snoozed_until: string | null;
   last_reminded_at: string | null;
+  next_reminder_at?: string | null;
   reminder_count: number;
   awaiting_keep_confirm?: boolean;
 }
@@ -133,6 +153,16 @@ export interface CueCardPayload {
     targetFolder?: string;
     question?: string;
     summaryItems?: Array<{ label: string; value: string }>;
+    batchItems?: Array<{
+      id: string;
+      title: string;
+      due_at: string | null;
+      importance: Importance;
+      language: string;
+      note: string;
+      type: TaskType;
+      selected: boolean;
+    }>;
     resultText?: string;
     buttons: CardButtonSpec[];
   };

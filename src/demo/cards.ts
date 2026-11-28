@@ -1,6 +1,14 @@
 import { formatDueHuman, getLanguageTier, importanceLabel } from './language';
 import type { A2uiV1Envelope, CardButtonSpec, CueCardPayload, ExtractionResult, Task } from './types';
 
+function uniqueSurfaceId(prefix: string): string {
+  const uid =
+    typeof globalThis.crypto?.randomUUID === 'function'
+      ? globalThis.crypto.randomUUID().slice(0, 12)
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  return `${prefix}-${uid}`;
+}
+
 export const CUE_CATALOG_ID = 'https://cue.local/catalogs/v1.json';
 
 function surfaceEnvelope(
@@ -35,7 +43,7 @@ function surfaceEnvelope(
 }
 
 export function buildTaskConfirmationCard(draft: ExtractionResult, spokenLine: string): CueCardPayload {
-  const surfaceId = `confirm-${Date.now()}`;
+  const surfaceId = uniqueSurfaceId('confirm');
   const tier = getLanguageTier(draft.language);
   const dueFormatted = formatDueHuman(draft.due_at, draft.language);
 
@@ -172,7 +180,7 @@ export function buildClarifyingCard(
   missingField: 'due_at' | 'importance',
   draft: ExtractionResult
 ): CueCardPayload {
-  const surfaceId = `clarify-${Date.now()}`;
+  const surfaceId = uniqueSurfaceId('clarify');
   const tier = getLanguageTier(draft.language);
 
   const buttons: CardButtonSpec[] =
@@ -252,7 +260,7 @@ export function buildAgentApprovalCard(
   targetFolder: string,
   spokenLine: string
 ): CueCardPayload {
-  const surfaceId = `approve-${task.id}`;
+  const surfaceId = uniqueSurfaceId(`approve-${task.id}`);
   const tier = getLanguageTier(task.language);
 
   const buttons: CardButtonSpec[] = [
@@ -357,7 +365,7 @@ export function buildAgentResultCard(
   escapedResultText: string,
   spokenLine: string
 ): CueCardPayload {
-  const surfaceId = `result-${task.id}-${Date.now()}`;
+  const surfaceId = uniqueSurfaceId(`result-${task.id}`);
   const tier = getLanguageTier(task.language);
 
   const buttons: CardButtonSpec[] = [
@@ -420,12 +428,109 @@ export function buildAgentResultCard(
   };
 }
 
+export function buildBatchConfirmationCard(
+  drafts: ExtractionResult[],
+  spokenLine: string
+): CueCardPayload {
+  const surfaceId = uniqueSurfaceId('batch');
+  const language = drafts[0]?.language || 'en-IN';
+  const tier = getLanguageTier(language);
+
+  const batchItems = drafts.map((d, idx) => ({
+    id: `b_${idx}`,
+    title: d.title,
+    due_at: d.due_at,
+    importance: d.importance,
+    language: d.language,
+    note: d.note,
+    type: d.type,
+    selected: true,
+  }));
+
+  const buttons: CardButtonSpec[] = [
+    {
+      id: 'btn_save_batch',
+      label: `Save ${batchItems.length} Tasks`,
+      voiceWord: 'haan',
+      actionName: 'confirm_batch',
+      variant: 'primary',
+      context: { items: batchItems },
+    },
+    {
+      id: 'btn_cancel_batch',
+      label: 'Cancel',
+      voiceWord: 'nahi',
+      actionName: 'cancel_task',
+      variant: 'secondary',
+    },
+  ];
+
+  const components: Array<Record<string, unknown>> = [
+    {
+      id: 'root',
+      component: 'Card',
+      title: `Brain-Dump Review (${batchItems.length} tasks)`,
+      badge: 'Batch capture',
+      spokenLine: { '@path': '/spokenLine' },
+      children: ['body'],
+    },
+    {
+      id: 'body',
+      component: 'Column',
+      children: ['batch_list', 'btn_row'],
+    },
+    {
+      id: 'batch_list',
+      component: 'List',
+      items: batchItems.map(
+        (b) => `${b.title} (${formatDueHuman(b.due_at, b.language)}, ${b.importance})`
+      ),
+    },
+    {
+      id: 'btn_row',
+      component: 'Row',
+      children: ['btn_save_batch', 'btn_cancel_batch'],
+    },
+    {
+      id: 'btn_save_batch',
+      component: 'Button',
+      label: `Save ${batchItems.length} Tasks`,
+      voiceWord: 'haan',
+      variant: 'primary',
+      action: { event: { name: 'confirm_batch', context: { items: batchItems } } },
+    },
+    {
+      id: 'btn_cancel_batch',
+      component: 'Button',
+      label: 'Cancel',
+      voiceWord: 'nahi',
+      variant: 'secondary',
+      action: { event: { name: 'cancel_task', context: {} } },
+    },
+  ];
+
+  return {
+    surfaceId,
+    cardType: 'batch_confirmation',
+    spokenLine,
+    language,
+    languageTier: tier,
+    messages: surfaceEnvelope(surfaceId, components, { spokenLine }),
+    fallbackData: {
+      title: `Brain-Dump Review (${batchItems.length} tasks)`,
+      subtitle: 'Uncheck any item you do not want saved',
+      batchItems,
+      buttons,
+    },
+  };
+}
+
 export function buildWeeklySummaryCard(
   items: Array<{ label: string; value: string }>,
   language: string,
   spokenLine: string
 ): CueCardPayload {
-  const surfaceId = `summary-${Date.now()}`;
+  const surfaceId = uniqueSurfaceId('summary');
   const tier = getLanguageTier(language);
 
   const components: Array<Record<string, unknown>> = [

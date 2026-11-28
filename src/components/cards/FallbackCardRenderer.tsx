@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { CueCardPayload, Importance } from '@/shared/types';
 
 export interface FallbackCardRendererProps {
@@ -14,6 +14,14 @@ export function FallbackCardRenderer({ card, onAction, disabled }: FallbackCardR
   const [title, setTitle] = useState(fallbackData.title ?? '');
   const [dueAt, setDueAt] = useState(fallbackData.due_at ?? '');
   const [importance, setImportance] = useState<Importance>(fallbackData.importance ?? 'normal');
+  const [batchItems, setBatchItems] = useState(fallbackData.batchItems ?? []);
+
+  useEffect(() => {
+    setTitle(card.fallbackData.title ?? '');
+    setDueAt(card.fallbackData.due_at ?? '');
+    setImportance(card.fallbackData.importance ?? 'normal');
+    setBatchItems(card.fallbackData.batchItems ?? []);
+  }, [card.surfaceId, card.fallbackData]);
 
   return (
     <div
@@ -31,7 +39,41 @@ export function FallbackCardRenderer({ card, onAction, disabled }: FallbackCardR
         )}
       </div>
 
-      {card.cardType === 'task_confirmation' ? (
+      {card.cardType === 'batch_confirmation' ? (
+        <div className="space-y-2">
+          <h3 className="text-base font-extrabold text-slate-900">{fallbackData.title}</h3>
+          <p className="text-xs text-slate-600">{fallbackData.subtitle}</p>
+          <ul className="space-y-2">
+            {batchItems.map((item, idx) => (
+              <li key={item.id} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                <input
+                  type="checkbox"
+                  checked={item.selected}
+                  onChange={(e) => {
+                    const next = [...batchItems];
+                    next[idx] = { ...item, selected: e.target.checked };
+                    setBatchItems(next);
+                  }}
+                  className="h-4 w-4"
+                />
+                <input
+                  type="text"
+                  value={item.title}
+                  onChange={(e) => {
+                    const next = [...batchItems];
+                    next[idx] = { ...item, title: e.target.value };
+                    setBatchItems(next);
+                  }}
+                  className="flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm font-semibold"
+                />
+                <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase">
+                  {item.importance}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : card.cardType === 'task_confirmation' ? (
         <div className="space-y-3">
           <label className="block">
             <span className="text-xs font-semibold text-slate-600">Task</span>
@@ -116,6 +158,9 @@ export function FallbackCardRenderer({ card, onAction, disabled }: FallbackCardR
                   ...(btn.context ?? {}),
                   ...(card.cardType === 'task_confirmation' && btn.actionName === 'confirm_task'
                     ? { title, due_at: dueAt, importance }
+                    : {}),
+                  ...(card.cardType === 'batch_confirmation' && btn.actionName === 'confirm_batch'
+                    ? { items: batchItems }
                     : {}),
                 })
               }

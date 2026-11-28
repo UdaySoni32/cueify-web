@@ -3,6 +3,7 @@ import type { BoardViews } from '@/shared/board-types';
 import type {
   AgentJob,
   CoreOutput,
+  CueCardPayload,
   ReminderLog,
   SimulatedWhatsAppMessage,
   Task,
@@ -13,9 +14,29 @@ export interface EnvStatus {
   mode: 'server' | 'local-demo';
   llmConfigured: boolean;
   sarvamConfigured: boolean;
+  wisprMcpConfigured?: boolean;
   googleOAuthConfigured: boolean;
   whatsappConfigured: boolean;
   bridgeConfigured: boolean;
+}
+
+export interface PlansResponse {
+  paymentsEnabled: boolean;
+  note: string;
+  plans: Array<{
+    id: string;
+    name: string;
+    priceInrMonthly: number;
+    tagline: string;
+    limits?: Record<string, number>;
+  }>;
+  currentPlan?: {
+    id: string;
+    name: string;
+    limits?: Record<string, number>;
+  };
+  usage: { llmCallsToday: number; sttSecondsMonth: number; waTemplatesMonth: number; mcpCallsToday: number };
+  wisprConnected: boolean;
 }
 
 export interface AppStateResponse {
@@ -65,6 +86,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const bearer = base ? getBearerToken() : null;
   const res = await fetch(url, {
     ...init,
+    signal: init?.signal ?? AbortSignal.timeout(25_000),
     credentials: base ? 'include' : 'same-origin',
     headers: {
       'Content-Type': 'application/json',
@@ -218,6 +240,7 @@ export const cueifyClient = {
         mode: getApiBaseUrl() ? 'server' : 'local-demo',
         llmConfigured: Boolean(data.envStatus?.llmConfigured),
         sarvamConfigured: Boolean(data.envStatus?.sarvamConfigured),
+        wisprMcpConfigured: Boolean(data.envStatus?.wisprMcpConfigured),
         googleOAuthConfigured: Boolean(data.envStatus?.googleOAuthConfigured),
         whatsappConfigured: Boolean(data.envStatus?.whatsappConfigured),
         bridgeConfigured: Boolean(data.envStatus?.bridgeConfigured),
@@ -274,6 +297,50 @@ export const cueifyClient = {
     }>(buildApiUrl('/whatsapp/simulate'), {
       method: 'POST',
       body: JSON.stringify(payload),
+    });
+  },
+
+  transcribeAudio(payload: {
+    audioBase64: string;
+    mimeType: string;
+    durationSeconds: number;
+    languageHint: string;
+  }) {
+    return requestJson<{ transcript: string; provider: string; language: string }>(
+      buildApiUrl('/stt'),
+      { method: 'POST', body: JSON.stringify(payload) }
+    );
+  },
+
+  getPlans(userId: string) {
+    return requestJson<PlansResponse>(buildApiUrl(`/plans?userId=${encodeURIComponent(userId)}`), {
+      cache: 'no-store',
+    });
+  },
+
+  syncWisprNotes() {
+    return requestJson<{
+      synced: boolean;
+      source: string;
+      message?: string;
+      cards: CueCardPayload[];
+      replyText?: string;
+    }>(buildApiUrl('/wispr/sync'), {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+
+  saveWisprToken(accessToken: string) {
+    return requestJson<{ ok: boolean; connected: boolean }>(buildApiUrl('/wispr/token'), {
+      method: 'POST',
+      body: JSON.stringify({ accessToken }),
+    });
+  },
+
+  deleteWisprToken() {
+    return requestJson<{ ok: boolean; connected: boolean }>(buildApiUrl('/wispr/token'), {
+      method: 'DELETE',
     });
   },
 };

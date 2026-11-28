@@ -12,6 +12,7 @@ export type LanguageTier = 'tested' | 'beta';
 
 export type CardType =
   | 'task_confirmation'
+  | 'batch_confirmation'
   | 'clarifying_question'
   | 'agent_approval'
   | 'agent_result'
@@ -142,6 +143,16 @@ export interface CueCardPayload {
     targetFolder?: string;
     question?: string;
     summaryItems?: Array<{ label: string; value: string }>;
+    batchItems?: Array<{
+      id: string;
+      title: string;
+      due_at: string | null;
+      importance: Importance;
+      language: string;
+      note: string;
+      type: TaskType;
+      selected: boolean;
+    }>;
     resultText?: string;
     buttons: CardButtonSpec[];
   };
