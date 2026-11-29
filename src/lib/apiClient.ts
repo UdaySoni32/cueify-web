@@ -133,8 +133,24 @@ export const cueifyClient = {
   },
 
   async verifyEmailOtp(challengeId: string, code: string) {
-    const res = await requestJson<{ ok: boolean; user: User; token: string }>(
+    const res = await requestJson<{ ok: boolean; user: User; token?: string }>(
       buildAuthUrl('/email/verify'),
+      { method: 'POST', body: JSON.stringify({ challengeId, code }) }
+    );
+    if (res.token) setBearerToken(res.token);
+    return res;
+  },
+
+  startPhoneOtp(phone: string) {
+    return requestJson<{ challengeId: string; phone: string; expiresAt: string; delivery: string }>(
+      buildAuthUrl('/phone/start'),
+      { method: 'POST', body: JSON.stringify({ phone }) }
+    );
+  },
+
+  async verifyPhoneOtp(challengeId: string, code: string) {
+    const res = await requestJson<{ ok: boolean; user: User; token?: string }>(
+      buildAuthUrl('/phone/verify'),
       { method: 'POST', body: JSON.stringify({ challengeId, code }) }
     );
     if (res.token) setBearerToken(res.token);

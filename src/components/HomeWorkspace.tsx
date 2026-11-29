@@ -1250,7 +1250,7 @@ export function HomeWorkspace() {
                     <ul className="mb-3 space-y-1.5 text-xs text-slate-700">
                       <li>• LLM Extraction: {envStatus.llmConfigured ? 'Configured' : 'Key not set (local deterministic parser)'}</li>
                       <li>• Sarvam HD Voice: {envStatus.sarvamConfigured ? 'Configured' : 'Key not set (Browser Speech)'}</li>
-                      <li>• Google OAuth: {envStatus.googleOAuthConfigured ? 'Configured' : 'Key not set (local guest mode)'}</li>
+                      <li>• Account Sync: Email &amp; Phone OTP (cross-device SSE active)</li>
                       <li>• WhatsApp Cloud API: {envStatus.whatsappConfigured ? 'Configured' : 'Key not set (Simulation active)'}</li>
                       <li>• Raw audio retention: Never stored</li>
                     </ul>

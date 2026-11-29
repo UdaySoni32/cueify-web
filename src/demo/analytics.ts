@@ -128,12 +128,12 @@ export function getDemoAnalyticsReport(userId: string): AnalyticsReport {
       detail: 'Running local deterministic Hinglish/English parser. Connect Ollama or Sarvam API key on cueify-server for HD STT & LLM.',
     },
     {
-      id: 'google_sync',
-      label: 'Cross-Device Google Sync',
+      id: 'account_sync',
+      label: 'Email & Phone Account Sync',
       category: 'sync',
       ready: false,
       modeLabel: 'Local Browser State',
-      detail: 'Connect cueify-server + Google OAuth credentials to sync tasks across laptop and phone live.',
+      detail: 'Connect cueify-server to sign in via Email OTP or Phone OTP and share tasks across laptop and mobile.',
     },
     {
       id: 'whatsapp',

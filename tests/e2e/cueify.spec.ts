@@ -63,6 +63,8 @@ test.describe('Cueify Home, Workspace & Analysis Verification', () => {
     expect(homeOverflow).toBe(false);
 
     await page.getByRole('button', { name: /Settings/i }).click();
+    await expect(page.getByText(/Email & Phone Account Sync/i)).toBeVisible();
+    await expect(page.getByText(/Google OAuth: Key not set/i)).toBeHidden();
     await expect(page.getByText(/Link Wispr Flow MCP Account/i)).toBeVisible();
     await expect(page.getByText(/Key not set/i).first()).toBeVisible();
     await expect(page.getByText(/Starter \/ Student/i)).toBeVisible();
