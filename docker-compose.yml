@@ -1,13 +1,22 @@
 services:
   cueify-web:
-    build: .
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_CUEIFY_API_URL: ${NEXT_PUBLIC_CUEIFY_API_URL:-}
+        NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY:-}
     ports:
       - "3000:3000"
+    env_file:
+      - path: .env
+        required: false
     environment:
       - NODE_ENV=production
       - PORT=3000
       - HOSTNAME=0.0.0.0
       - CUE_DB_PATH=/app/data/cueify-demo.db
+      - NEXT_PUBLIC_CUEIFY_API_URL=${NEXT_PUBLIC_CUEIFY_API_URL:-}
+      - NEXT_PUBLIC_VAPID_PUBLIC_KEY=${NEXT_PUBLIC_VAPID_PUBLIC_KEY:-}
     volumes:
       - cueify_demo_data:/app/data
     restart: unless-stopped
