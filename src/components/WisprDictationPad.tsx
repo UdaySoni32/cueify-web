@@ -35,13 +35,13 @@ export function WisprDictationPad({
   };
 
   return (
-    <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-3.5 text-slate-900 shadow-xs">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+    <div className="mt-4 rounded-2xl border border-slate-700/70 bg-slate-900/90 p-3.5 text-slate-100 ring-1 ring-white/5">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <Sparkles className="h-4 w-4 text-blue-800" aria-hidden="true" />
+          <Sparkles className="h-4 w-4 text-emerald-400" aria-hidden="true" />
           <label
             htmlFor="wispr-dictation-input"
-            className="text-xs font-extrabold tracking-tight text-slate-950"
+            className="text-xs font-bold tracking-tight text-white"
           >
             Wispr Flow Dictation &amp; Brain-Dump Pad
           </label>
@@ -50,7 +50,7 @@ export function WisprDictationPad({
           type="button"
           disabled={disabled}
           onClick={onSyncWisprNotes}
-          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-xs font-bold text-slate-800 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800 disabled:opacity-50"
+          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-2.5 text-xs font-semibold text-slate-100 transition-colors duration-150 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{wisprConnected ? 'Sync Wispr Notes' : 'Wispr MCP Sync'}</span>
@@ -72,20 +72,20 @@ export function WisprDictationPad({
               void submitCurrentText();
             }
           }}
-          placeholder="Tap here & dictate via Wispr Flow (e.g. Kal shaam DBMS assignment aur parson subah physics lab)…"
-          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus-visible:border-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800/30"
+          placeholder="Tap here and dictate via Wispr Flow (e.g. Kal shaam DBMS assignment aur parson physics lab)…"
+          className="w-full rounded-xl border border-slate-700 bg-[#070B15] px-3 py-2.5 text-sm text-white placeholder:text-slate-400 focus-visible:border-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
         />
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs text-slate-600">
+          <p className="text-[11px] leading-snug text-slate-400">
             {isRemoteServer
-              ? 'With Wispr Flow or Sarvam HD: multi-task brain-dumps split automatically.'
-              : 'Demo mode: splits multi-task brain-dumps locally with zero API keys.'}
+              ? 'Multi-task brain-dumps split automatically. Press Enter to capture.'
+              : 'Demo mode: splits multi-task brain-dumps locally with zero keys. Enter captures.'}
           </p>
           <button
             type="submit"
             disabled={disabled || !text.trim()}
             data-testid="fallback-send-btn"
-            className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-blue-900 px-4 text-xs font-bold text-white transition-colors hover:bg-blue-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800 focus-visible:ring-offset-2 disabled:opacity-50"
+            className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white shadow-xs transition-colors duration-150 hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-50"
           >
             <Send className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Capture</span>

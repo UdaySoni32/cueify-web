@@ -3,14 +3,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  ArrowRight,
   BarChart3,
   Bell,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   ExternalLink,
   Globe,
   KeyRound,
   Layers,
+  Lock,
   MessageSquare,
   Mic,
   MicOff,
@@ -102,6 +106,7 @@ export function HomeWorkspace() {
   const [versionInfo, setVersionInfo] = useState<SystemVersionStatus | null>(null);
   const [updateBusy, setUpdateBusy] = useState(false);
   const [updateStatusMsg, setUpdateStatusMsg] = useState<string | null>(null);
+  const [copiedToken, setCopiedToken] = useState(false);
   const [assistantReply, setAssistantReply] = useState<string>(
     'Tap the mic, or dictate multiple tasks at once in the Wispr Flow Pad below.'
   );
@@ -654,32 +659,32 @@ export function HomeWorkspace() {
       />
 
       <main id="main-content" className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
-        {/* Cueify Website Hero Band */}
-        <section aria-labelledby="hero-title" className="border-b border-slate-200 py-8 lg:py-10">
+        {/* Cueify Editorial Hero Band */}
+        <section aria-labelledby="hero-title" className="cue-hero-backdrop border-b border-slate-200/80 py-9 lg:py-12">
           <div className="grid items-center gap-8 lg:grid-cols-12">
-            <div className="space-y-4 lg:col-span-7">
-              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-bold text-blue-900">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>cueify.in • Wispr Flow + Sarvam AI + WhatsApp Reminders</span>
+            <div className="space-y-5 lg:col-span-7">
+              <div className="inline-flex items-center gap-2 rounded-2xl border border-blue-200/90 bg-white/90 px-3 py-1.5 text-[11px] font-semibold text-blue-900 shadow-xs sm:rounded-full sm:py-1 sm:text-xs">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-600" aria-hidden="true" />
+                <span>Voice-first task clarity for Hinglish, English, Telugu &amp; Tamil</span>
               </div>
 
               <h1
                 id="hero-title"
-                className="font-display text-4xl font-extrabold tracking-tight text-slate-950 sm:text-5xl"
+                className="font-display max-w-[18ch] text-4xl font-extrabold tracking-tight text-slate-950 sm:text-5xl sm:leading-[1.08]"
               >
-                Cueify — Say it once. Remembered everywhere.
+                Cueify turns Hinglish voice into calm execution.
               </h1>
 
-              <p className="max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
-                Turn messy Hinglish, English, Telugu, or Tamil voice notes into structured tasks. Confirm before
-                saving, stay synced across laptop and phone, and receive calm reminders on Web Push and WhatsApp.
+              <p className="max-w-xl text-base leading-relaxed text-slate-600 sm:text-[17px]">
+                Dictate messy multi-task notes with Wispr Flow or built-in voice. Verify editable confirmation cards
+                before anything saves, and receive calm quiet-hours reminders across laptop and phone.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <button
                   type="button"
                   onClick={scrollToWorkspace}
-                  className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-blue-900 px-5 text-sm font-bold text-white transition-colors hover:bg-blue-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800 focus-visible:ring-offset-2"
+                  className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-blue-700 px-5 text-sm font-bold text-white shadow-xs transition-colors duration-150 hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2"
                 >
                   <Mic className="h-4 w-4" aria-hidden="true" />
                   <span>Start Voice Capture</span>
@@ -687,73 +692,91 @@ export function HomeWorkspace() {
 
                 <Link
                   href="/analysis"
-                  className="inline-flex min-h-[46px] items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800"
+                  className="inline-flex min-h-[46px] items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 text-sm font-bold text-slate-900 shadow-xs transition-colors duration-150 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
                 >
-                  <BarChart3 className="h-4 w-4 text-blue-800" aria-hidden="true" />
+                  <BarChart3 className="h-4 w-4 text-blue-700" aria-hidden="true" />
                   <span>Open Project Analysis</span>
                 </Link>
 
                 <a
                   href="#architecture"
-                  className="inline-flex min-h-[46px] items-center rounded-xl px-3 text-sm font-semibold text-slate-600 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800"
+                  className="inline-flex min-h-[46px] items-center gap-1 rounded-xl px-2.5 text-sm font-semibold text-slate-600 transition-colors hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
                 >
-                  How it works
+                  <span>How it works</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
               </div>
-            </div>
 
-            {/* Live Mini Telemetry Strip & 3-Step Flow */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-5">
-              <div className="mb-4 grid grid-cols-3 gap-2 border-b border-slate-100 pb-4 text-center">
-                <div>
-                  <span className="tabular-nums font-display block text-2xl font-extrabold text-slate-950">
+              <div className="grid max-w-md grid-cols-3 divide-x divide-slate-200 border-t border-slate-200/90 pt-4">
+                <div className="pr-4">
+                  <span className="tabular-nums font-display block text-xl font-extrabold text-slate-950">
                     {board.pending.length}
                   </span>
-                  <span className="text-xs font-medium text-slate-500">Pending</span>
+                  <span className="text-xs font-medium text-slate-500">Pending tasks</span>
                 </div>
-                <div>
-                  <span className="tabular-nums font-display block text-2xl font-extrabold text-emerald-700">
+                <div className="px-4">
+                  <span className="tabular-nums font-display block text-xl font-extrabold text-emerald-700">
                     {board.done.length}
                   </span>
-                  <span className="text-xs font-medium text-slate-500">Done</span>
+                  <span className="text-xs font-medium text-slate-500">Completed</span>
                 </div>
-                <div>
-                  <span className="tabular-nums font-display block text-2xl font-extrabold text-blue-800">
+                <div className="pl-4">
+                  <span className="font-display block text-xl font-extrabold text-blue-700">
                     {plansData?.wisprConnected ? 'Linked' : 'Ready'}
                   </span>
                   <span className="text-xs font-medium text-slate-500">Wispr Flow</span>
                 </div>
               </div>
+            </div>
 
-              <ol className="space-y-3 text-xs text-slate-700">
-                <li className="flex items-start gap-2.5">
-                  <span className="tabular-nums flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-900 text-[11px] font-bold text-white">
-                    1
+            {/* Live Structured Extraction Preview Showcase */}
+            <div className="lg:col-span-5">
+              <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm ring-1 ring-slate-900/5">
+                <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                  <span className="text-xs font-semibold text-slate-500">Example capture flow</span>
+                  <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">
+                    A2UI v1.0 Preview
                   </span>
-                  <span>
-                    <strong className="text-slate-950">Dictate naturally:</strong> Speak multi-task Hinglish notes with
-                    Wispr Flow or Browser/Sarvam Voice.
+                </div>
+
+                <div className="mt-3.5 rounded-2xl bg-slate-900 px-3.5 py-3 text-xs leading-relaxed text-slate-100">
+                  <p className="text-[11px] font-medium text-slate-400">Spoken Hinglish input</p>
+                  <p className="mt-1 font-medium text-white">
+                    &ldquo;Kal shaam DBMS assignment submit karna hai, bahut zaroori&rdquo;
+                  </p>
+                </div>
+
+                <div className="my-2.5 flex justify-center">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-500">
+                    <ArrowRight className="h-3.5 w-3.5 rotate-90" aria-hidden="true" />
                   </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="tabular-nums flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-900 text-[11px] font-bold text-white">
-                    2
-                  </span>
-                  <span>
-                    <strong className="text-slate-950">Confirm A2UI cards:</strong> Edit titles, priorities, or checkboxes
-                    before tasks hit your board.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="tabular-nums flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-[11px] font-bold text-white">
-                    3
-                  </span>
-                  <span>
-                    <strong className="text-slate-950">Track &amp; acknowledge:</strong> Live SSE sync, 1-tap Done/Snooze,
-                    and WhatsApp 24h reminders.
-                  </span>
-                </li>
-              </ol>
+                </div>
+
+                <div className="rounded-2xl border border-blue-200/80 bg-blue-50/40 p-3.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-display text-sm font-extrabold text-slate-950">Submit DBMS assignment</p>
+                      <p className="mt-1 flex items-center gap-1 text-xs font-medium text-slate-600">
+                        <Clock className="h-3.5 w-3.5 text-blue-700" aria-hidden="true" />
+                        <span>Tomorrow, 6:00 PM IST</span>
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold text-red-900">
+                      Critical
+                    </span>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-blue-200/60 pt-2.5 text-[11px] font-semibold text-slate-600">
+                    <span>Confirm via tap or say &ldquo;Haan&rdquo;</span>
+                    <button
+                      type="button"
+                      onClick={scrollToWorkspace}
+                      className="rounded-lg bg-blue-700 px-2.5 py-1 font-bold text-white transition-colors hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
+                    >
+                      Try Live
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -766,13 +789,45 @@ export function HomeWorkspace() {
           className="scroll-mt-20 pt-8"
         >
           <div className="grid items-start gap-6 lg:grid-cols-12">
-            {/* LEFT 5 COLS: Midnight Navy Voice & Wispr Capture Stage */}
+            {/* LEFT 5 COLS: Midnight Recording Booth */}
             <div className="min-w-0 space-y-4 lg:col-span-5 lg:sticky lg:top-20">
-              <div className="rounded-3xl bg-[#0B1533] p-5 text-white shadow-sm">
+              <div className="rounded-3xl border border-slate-800 bg-[#0B1221] p-5 text-white shadow-md">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="font-display text-lg font-bold text-white">Voice &amp; Wispr Studio</h2>
-                    <p className="text-xs text-slate-300">Say a task, brain-dump, or question</p>
+                  <div className="flex items-center gap-3">
+                    <div
+                      aria-hidden="true"
+                      className="flex h-9 items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-2.5"
+                    >
+                      {[
+                        { h: 'h-3', delay: '0ms' },
+                        { h: 'h-5', delay: '140ms' },
+                        { h: 'h-6', delay: '280ms' },
+                        { h: 'h-4', delay: '180ms' },
+                        { h: 'h-3', delay: '90ms' },
+                      ].map((bar, i) => (
+                        <span
+                          key={i}
+                          style={{ animationDelay: bar.delay }}
+                          className={`w-1 rounded-full transition-colors ${bar.h} ${
+                            isListening
+                              ? 'cue-wave-bar bg-red-400'
+                              : isSending
+                                ? 'cue-wave-bar bg-blue-400'
+                                : 'bg-emerald-400/80'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <div>
+                      <h2 className="font-display text-lg font-bold text-white">Voice &amp; Wispr Studio</h2>
+                      <p className="text-xs text-slate-300">
+                        {isListening
+                          ? 'Recording voice…'
+                          : isSending
+                            ? 'Extracting tasks…'
+                            : 'Say a task, brain-dump, or question'}
+                      </p>
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -1034,15 +1089,18 @@ export function HomeWorkspace() {
               )}
 
               {/* Workspace Panel Switcher */}
-              <nav aria-label="Workspace sections" className="grid grid-cols-3 gap-2">
+              <nav
+                aria-label="Workspace sections"
+                className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-slate-100/90 p-1.5"
+              >
                 <button
                   type="button"
                   aria-pressed={activePanel === 'board'}
                   onClick={() => setActivePanel('board')}
-                  className={`min-h-[44px] rounded-xl px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800 ${
+                  className={`min-h-[40px] rounded-xl px-3 text-sm font-bold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 ${
                     activePanel === 'board'
-                      ? 'bg-slate-900 text-white'
-                      : 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
+                      ? 'bg-white text-slate-950 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-950'
                   }`}
                 >
                   Voice &amp; Board
@@ -1051,10 +1109,10 @@ export function HomeWorkspace() {
                   type="button"
                   aria-pressed={activePanel === 'whatsapp'}
                   onClick={() => setActivePanel('whatsapp')}
-                  className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
+                  className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-bold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
                     activePanel === 'whatsapp'
-                      ? 'bg-emerald-700 text-white'
-                      : 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
+                      ? 'bg-white text-emerald-800 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-950'
                   }`}
                 >
                   <MessageSquare className="h-4 w-4" aria-hidden="true" />
@@ -1064,10 +1122,10 @@ export function HomeWorkspace() {
                   type="button"
                   aria-pressed={activePanel === 'settings'}
                   onClick={() => setActivePanel('settings')}
-                  className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800 ${
+                  className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-bold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 ${
                     activePanel === 'settings'
-                      ? 'bg-slate-900 text-white'
-                      : 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
+                      ? 'bg-white text-slate-950 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-950'
                   }`}
                 >
                   <Settings className="h-4 w-4" aria-hidden="true" />
@@ -1077,8 +1135,8 @@ export function HomeWorkspace() {
 
               {/* TASK BOARD VIEW */}
               {activePanel === 'board' && (
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-                  <div className="mb-4 flex gap-2">
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+                  <div className="mb-4 flex gap-1.5 rounded-xl bg-slate-100 p-1">
                     {(
                       [
                         { id: 'pending', label: `Pending (${board.pending.length})` },
@@ -1091,10 +1149,10 @@ export function HomeWorkspace() {
                         type="button"
                         aria-pressed={activeTab === tab.id}
                         onClick={() => setActiveTab(tab.id)}
-                        className={`tabular-nums min-h-[40px] flex-1 rounded-xl px-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800 ${
+                        className={`tabular-nums min-h-[38px] flex-1 rounded-lg px-2 text-xs font-bold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 ${
                           activeTab === tab.id
-                            ? 'bg-blue-900 text-white'
-                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                            ? 'bg-blue-700 text-white shadow-xs'
+                            : 'text-slate-600 hover:text-slate-950'
                         }`}
                       >
                         {tab.label}
@@ -1103,26 +1161,43 @@ export function HomeWorkspace() {
                   </div>
 
                   {currentTasks.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center">
-                      <p className="text-sm font-semibold text-slate-700">No tasks in this view.</p>
+                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/80 px-4 py-10 text-center">
+                      <p className="text-sm font-bold text-slate-800">No tasks in this view yet.</p>
                       <p className="mt-1 text-xs text-slate-500">
-                        Use Tap &amp; Speak or dictate a note in the Wispr Flow Pad on the left to add tasks.
+                        Use Tap &amp; Speak or dictate a note in the Wispr Flow Pad to create your next task.
                       </p>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void sendToCore({
+                            text: 'Kal subah DBMS revision karna hai aur physics lab notes check karne hain',
+                            channel: 'web',
+                          })
+                        }
+                        className="mt-3 inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-800 shadow-xs transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
+                      >
+                        <Sparkles className="h-3.5 w-3.5 text-blue-700" aria-hidden="true" />
+                        <span>Try sample Hinglish brain-dump</span>
+                      </button>
                     </div>
                   ) : (
                     <ul className="space-y-3" data-testid="task-board-list">
                       {currentTasks.map((task) => {
-                        const urgencyBorder =
+                        const urgencyStripe =
                           task.importance === 'critical'
-                            ? 'border-l-4 border-l-red-700'
+                            ? 'bg-red-600'
                             : task.importance === 'important'
-                              ? 'border-l-4 border-l-amber-600'
-                              : 'border-l-4 border-l-slate-300';
+                              ? 'bg-amber-500'
+                              : 'bg-slate-300';
                         return (
                           <li
                             key={task.id}
-                            className={`rounded-xl border border-slate-200 bg-slate-50/70 p-4 ${urgencyBorder}`}
+                            className="relative overflow-hidden rounded-xl border border-slate-200 bg-white p-4 pl-5 transition-all duration-150 hover:border-slate-300 hover:shadow-xs"
                           >
+                            <span
+                              aria-hidden="true"
+                              className={`absolute inset-y-0 left-0 w-1.5 ${urgencyStripe}`}
+                            />
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-1.5">
@@ -1492,8 +1567,23 @@ export function HomeWorkspace() {
 
                         {newMcpSecret && (
                           <div className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-xs text-emerald-950">
-                            <p className="font-bold">Endpoint: {newMcpSecret.mcpEndpoint}</p>
-                            <p className="mt-1 break-all font-mono text-[11px]">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="font-bold">Endpoint: {newMcpSecret.mcpEndpoint}</p>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void navigator.clipboard?.writeText(newMcpSecret.rawToken).then(() => {
+                                    setCopiedToken(true);
+                                    setTimeout(() => setCopiedToken(false), 2000);
+                                  });
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-900 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
+                              >
+                                {copiedToken ? <Check className="h-3 w-3" aria-hidden="true" /> : <Copy className="h-3 w-3" aria-hidden="true" />}
+                                <span>{copiedToken ? 'Copied' : 'Copy token'}</span>
+                              </button>
+                            </div>
+                            <p className="mt-1.5 break-all font-mono text-[11px]">
                               Bearer {newMcpSecret.rawToken}
                             </p>
                           </div>
@@ -1604,23 +1694,44 @@ export function HomeWorkspace() {
                   </div>
 
                   {/* Privacy & Keys Status */}
-                  <div className="rounded-2xl border border-red-200 bg-white p-4 sm:p-5">
-                    <h2 className="font-display mb-2 flex items-center gap-1.5 text-base font-extrabold text-red-900">
+                  <div className="rounded-2xl border border-red-200/80 bg-white p-4 shadow-xs sm:p-5">
+                    <h2 className="font-display mb-3 flex items-center gap-1.5 text-base font-extrabold text-red-900">
                       <ShieldAlert className="h-5 w-5" aria-hidden="true" />
                       <span>Privacy, Keys &amp; Data</span>
                     </h2>
-                    <ul className="mb-3 space-y-1.5 text-xs text-slate-700">
-                      <li>• LLM Extraction: {envStatus.llmConfigured ? 'Configured' : 'Key not set (local deterministic parser)'}</li>
-                      <li>• Sarvam HD Voice: {envStatus.sarvamConfigured ? 'Configured' : 'Key not set (Browser Speech)'}</li>
-                      <li>• Account Sync: Email &amp; Phone OTP (cross-device SSE active)</li>
-                      <li>• WhatsApp Cloud API: {envStatus.whatsappConfigured ? 'Configured' : 'Key not set (Simulation active)'}</li>
-                      <li>• Raw audio retention: Never stored</li>
-                    </ul>
+                    <dl className="mb-4 grid gap-2 text-xs sm:grid-cols-2">
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                        <dt className="font-medium text-slate-500">LLM Extraction</dt>
+                        <dd className="mt-0.5 font-bold text-slate-900">
+                          {envStatus.llmConfigured ? 'Configured' : 'Key not set (local deterministic parser)'}
+                        </dd>
+                      </div>
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                        <dt className="font-medium text-slate-500">Sarvam HD Voice</dt>
+                        <dd className="mt-0.5 font-bold text-slate-900">
+                          {envStatus.sarvamConfigured ? 'Configured' : 'Key not set (Browser Speech)'}
+                        </dd>
+                      </div>
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                        <dt className="font-medium text-slate-500">Account Sync</dt>
+                        <dd className="mt-0.5 font-bold text-slate-900">Email &amp; Phone OTP (SSE live sync)</dd>
+                      </div>
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                        <dt className="font-medium text-slate-500">WhatsApp Cloud API</dt>
+                        <dd className="mt-0.5 font-bold text-slate-900">
+                          {envStatus.whatsappConfigured ? 'Configured' : 'Key not set (Simulation active)'}
+                        </dd>
+                      </div>
+                    </dl>
+                    <p className="mb-3 flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                      <Lock className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                      <span>Raw audio is never written to storage. Delete clears tasks, tokens, and session state.</span>
+                    </p>
                     <button
                       type="button"
                       data-testid="delete-my-data-btn"
                       onClick={() => void sendToCore({ text: 'delete my data', channel: 'web' })}
-                      className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-red-700 px-4 text-sm font-bold text-white hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
+                      className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-red-700 px-4 text-sm font-bold text-white transition-colors hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                       <span>Delete My Data</span>
@@ -1697,81 +1808,130 @@ export function HomeWorkspace() {
           </div>
         </section>
 
-        {/* Below-the-fold Architecture & Project Analysis Callout for cueify.in */}
-        <section id="architecture" aria-labelledby="arch-heading" className="mt-14 border-t border-slate-200 pt-10">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        {/* Below-the-fold Editorial Architecture & Trust Showcase for cueify.in */}
+        <section id="architecture" aria-labelledby="arch-heading" className="mt-16 border-t border-slate-200 pt-12">
+          <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h2 id="arch-heading" className="font-display text-2xl font-extrabold text-slate-950">
-                Built for Real Daily Voice Execution
+              <h2 id="arch-heading" className="font-display text-2xl font-extrabold text-slate-950 sm:text-3xl">
+                Built for everyday Hinglish speech and calm execution
               </h2>
-              <p className="mt-1 max-w-2xl text-sm text-slate-600">
-                Cueify keeps the public web app open-source and zero-key friendly while isolating heavy voice/WhatsApp
-                work inside your private server.
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
+                Cueify keeps the open-source frontend lightweight and runnable with zero keys while isolating account
+                tokens, quiet-hours delivery, and external MCP integrations inside your private backend.
               </p>
             </div>
             <Link
               href="/analysis"
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-900 shadow-xs transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
             >
-              <BarChart3 className="h-4 w-4 text-blue-800" aria-hidden="true" />
+              <BarChart3 className="h-4 w-4 text-blue-700" aria-hidden="true" />
               <span>Inspect Live Project Analysis</span>
             </Link>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-3">
-            <article className="rounded-2xl border border-slate-200 bg-white p-5">
-              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-900">
-                <Mic className="h-5 w-5" aria-hidden="true" />
+          <div className="grid gap-8 border-t border-slate-200 pt-8 md:grid-cols-3">
+            <article className="border-l-2 border-blue-700 pl-4">
+              <div className="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-800">
+                <Mic className="h-4 w-4" aria-hidden="true" />
               </div>
               <h3 className="font-display text-base font-bold text-slate-950">
-                Wispr Flow + Sarvam Hybrid Voice
+                Wispr Flow and hybrid voice fallback
               </h3>
               <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-                Dictate directly into the Wispr Flow Pad, sync recent transcripts over Wispr MCP, or switch to Sarvam AI
-                HD STT without locking out browser-only users.
+                Dictate directly into the Wispr Flow Pad, connect notes via 1-click OAuth PKCE, or capture speech via
+                Sarvam AI HD STT and Browser Speech without locking out offline users.
               </p>
             </article>
 
-            <article className="rounded-2xl border border-slate-200 bg-white p-5">
-              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                <MessageSquare className="h-5 w-5" aria-hidden="true" />
+            <article className="border-l-2 border-emerald-700 pl-4">
+              <div className="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                <MessageSquare className="h-4 w-4" aria-hidden="true" />
               </div>
               <h3 className="font-display text-base font-bold text-slate-950">
-                WhatsApp Reverse-OTP &amp; 24h Window
+                Editable confirmation and calm alerts
               </h3>
               <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-                Users verify phone ownership at zero SMS cost by sending one message from WhatsApp, unlocking live push
-                and 24-hour free conversational replies.
+                Every extracted deadline renders inside an interactive confirmation card before saving. Background PWA
+                Web Push and IST quiet-hours rules deliver alerts without spam.
               </p>
             </article>
 
-            <article className="rounded-2xl border border-slate-200 bg-white p-5">
-              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-900">
-                <Layers className="h-5 w-5" aria-hidden="true" />
+            <article className="border-l-2 border-slate-900 pl-4">
+              <div className="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-900">
+                <Layers className="h-4 w-4" aria-hidden="true" />
               </div>
               <h3 className="font-display text-base font-bold text-slate-950">
-                Cross-Device Account &amp; Local Bridge
+                Cross-device sync and bidirectional MCP
               </h3>
               <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-                Sign in with Google or Email OTP across desktop and mobile with live SSE board updates, plus owner-gated
-                study-agent execution on your laptop.
+                Sign in with Email or Phone OTP for real-time SSE board sync across devices, mint scoped SHA-256 PATs at
+                POST /mcp for external AI agents, and roll updates cleanly.
               </p>
             </article>
           </div>
         </section>
 
-        <footer className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-6 text-xs text-slate-500">
-          <div className="flex items-center gap-2">
-            <Globe className="h-4 w-4 text-slate-400" aria-hidden="true" />
-            <span>Cueify (cueify.in) — Open-source cueify-web client</span>
+        <footer className="mt-14 border-t border-slate-200 pt-8 text-xs text-slate-600">
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="space-y-2 sm:col-span-2">
+              <div className="flex items-center gap-2 font-bold text-slate-950">
+                <Globe className="h-4 w-4 text-blue-700" aria-hidden="true" />
+                <span className="font-display text-sm">Cueify (cueify.in)</span>
+              </div>
+              <p className="max-w-md leading-relaxed text-slate-500">
+                Open-source voice-first task execution web client designed for Hinglish speech, A2UI verification cards,
+                and transparent AI quota control.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <p className="font-bold text-slate-900">Product</p>
+              <ul className="space-y-1.5">
+                <li>
+                  <Link href="/" className="font-medium text-slate-600 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
+                    Voice Workspace
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/analysis" className="font-medium text-slate-600 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
+                    Project Analysis
+                  </Link>
+                </li>
+                <li>
+                  <a href="#architecture" className="font-medium text-slate-600 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
+                    Security &amp; Architecture
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            <div className="space-y-2">
+              <p className="font-bold text-slate-900">Resources</p>
+              <ul className="space-y-1.5">
+                <li>
+                  <a
+                    href="https://github.com/UdaySoni32/cueify-web"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-slate-600 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
+                  >
+                    <span>GitHub Open Source</span>
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="mailto:hello@cueify.in"
+                    className="font-medium text-slate-600 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
+                  >
+                    hello@cueify.in
+                  </a>
+                </li>
+              </ul>
+            </div>
           </div>
-          <div className="flex items-center gap-4">
-            <Link href="/" className="rounded font-semibold text-slate-700 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800">
-              Home
-            </Link>
-            <Link href="/analysis" className="rounded font-semibold text-slate-700 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800">
-              Analysis
-            </Link>
+          <div className="mt-8 border-t border-slate-200/80 pt-4 text-[11px] text-slate-500">
+            <span>MIT Licensed Public Frontend • Built for cueify.in</span>
           </div>
         </footer>
       </main>

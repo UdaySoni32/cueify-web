@@ -90,12 +90,12 @@ function renderChild(
 export const CueCardComp = createComponentImplementation(CardApi, ({ props, buildChild }) => (
   <div
     data-testid="cue-a2ui-card"
-    className="rounded-2xl border-2 border-slate-900 bg-white p-4 shadow-sm"
+    className="rounded-2xl border border-slate-200 border-t-4 border-t-blue-700 bg-white p-5 shadow-md ring-1 ring-slate-900/5"
   >
-    <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
-      <h3 className="text-base font-extrabold text-slate-900">{props.title}</h3>
+    <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+      <h3 className="font-display text-base font-extrabold text-slate-950">{props.title}</h3>
       {props.badge && (
-        <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-blue-900">
+        <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-900">
           {props.badge}
         </span>
       )}
@@ -173,16 +173,16 @@ export const CueListComp = createComponentImplementation(ListApi, ({ props }) =>
 export const CueButtonComp = createComponentImplementation(ButtonApi, ({ props }) => {
   const variantClass =
     props.variant === 'primary'
-      ? 'bg-blue-700 text-white hover:bg-blue-800'
+      ? 'bg-blue-700 text-white hover:bg-blue-800 shadow-xs'
       : props.variant === 'danger'
-        ? 'bg-red-700 text-white hover:bg-red-800'
-        : 'border-2 border-slate-300 bg-white text-slate-900 hover:bg-slate-50';
+        ? 'bg-red-700 text-white hover:bg-red-800 shadow-xs'
+        : 'border border-slate-300 bg-white text-slate-900 hover:bg-slate-50';
 
   return (
     <button
       type="button"
       onClick={() => props.action()}
-      className={`min-h-[48px] flex-1 rounded-xl px-4 py-2.5 text-sm font-bold transition ${variantClass}`}
+      className={`min-h-[44px] flex-1 rounded-xl px-4 py-2 text-sm font-bold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-1 ${variantClass}`}
     >
       <span>{props.label}</span>
       {props.voiceWord && (

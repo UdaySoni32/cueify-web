@@ -26,11 +26,11 @@ export function FallbackCardRenderer({ card, onAction, disabled }: FallbackCardR
   return (
     <div
       data-testid="cue-fallback-card"
-      className="rounded-2xl border-2 border-slate-900 bg-white p-4 shadow-sm"
+      className="rounded-2xl border border-slate-200 border-t-4 border-t-blue-700 bg-white p-5 shadow-md ring-1 ring-slate-900/5"
     >
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-xs font-bold uppercase tracking-wider text-blue-700">
-          {card.cardType.replace(/_/g, ' ')}
+      <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+        <span className="text-xs font-bold tracking-wide text-blue-800">
+          {card.cardType.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
         </span>
         {card.languageTier === 'beta' && (
           <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">

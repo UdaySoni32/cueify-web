@@ -135,18 +135,18 @@ export function AnalysisDashboard() {
     (report?.importanceBreakdown.normal ?? 0);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-[var(--cue-bg)] text-slate-900">
       <TopNav mode={mode} userEmail={userEmail} />
 
       <main id="main-content" className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6">
         {/* Page Header */}
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-6">
+        <div className="cue-hero-backdrop mb-8 flex flex-wrap items-end justify-between gap-4 rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs">
           <div className="max-w-2xl">
             <h1 className="font-display text-3xl font-extrabold text-slate-950 sm:text-4xl">
               Cueify Project Analysis
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">
-              Live telemetry computed directly from your Cueify store—task completion health, voice channel
+              Live telemetry computed directly from your Cueify store: task completion health, voice channel
               distribution, multilingual capture mix, AI quota headroom, and integration readiness.
             </p>
           </div>
@@ -157,7 +157,7 @@ export function AnalysisDashboard() {
               onClick={() => void loadAnalytics()}
               disabled={loading}
               data-testid="refresh-analysis-btn"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800 disabled:opacity-60"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 shadow-xs transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 disabled:opacity-60"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
               <span>{loading ? 'Refreshing…' : 'Refresh data'}</span>
@@ -165,7 +165,7 @@ export function AnalysisDashboard() {
 
             <Link
               href="/"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-blue-900 px-4 text-sm font-bold text-white hover:bg-blue-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800 focus-visible:ring-offset-2"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-bold text-white shadow-xs transition-colors hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2"
             >
               <Mic className="h-4 w-4" aria-hidden="true" />
               <span>Open Voice Studio</span>
@@ -565,14 +565,14 @@ export function AnalysisDashboard() {
             </section>
 
             {/* Launch & Integration Readiness Matrix */}
-            <section aria-labelledby="readiness-heading" className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+            <section aria-labelledby="readiness-heading" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
               <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 id="readiness-heading" className="font-display text-xl font-extrabold text-slate-950">
                     Launch &amp; Integration Readiness (cueify.in)
                   </h2>
                   <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-                    Live verification of what runs locally right now vs services queued for Domain, AWS EC2, Google OAuth &amp; Jio SIM setup
+                    Live verification of what runs locally right now vs production services configured for Domain, Email OTP, Groq/Sarvam, Web Push, and Jio SIM WhatsApp
                   </p>
                 </div>
                 <ShieldCheck className="h-6 w-6 text-emerald-700" aria-hidden="true" />
