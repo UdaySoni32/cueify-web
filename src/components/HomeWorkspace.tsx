@@ -7,6 +7,7 @@ import {
   Bell,
   CheckCircle2,
   Clock,
+  ExternalLink,
   Globe,
   KeyRound,
   Layers,
@@ -15,6 +16,7 @@ import {
   MicOff,
   Phone,
   PhoneOff,
+  RefreshCw,
   Send,
   Settings,
   ShieldAlert,
@@ -37,7 +39,7 @@ import { TopNav } from '@/components/TopNav';
 import { WisprDictationPad } from '@/components/WisprDictationPad';
 import { DynamicCard } from '@/components/cards/DynamicCard';
 import type { ActiveReminderAlert } from '@/demo/reminders';
-import { cueifyClient, type EnvStatus, type PlansResponse } from '@/lib/apiClient';
+import { cueifyClient, type EnvStatus, type PlansResponse, type SystemVersionStatus } from '@/lib/apiClient';
 import type { BoardViews } from '@/shared/board-types';
 import { formatDueHuman, getLanguageTier } from '@/shared/language';
 import type {
@@ -97,6 +99,9 @@ export function HomeWorkspace() {
   const [mcpLabelInput, setMcpLabelInput] = useState('Claude / Cursor Agent');
   const [newMcpSecret, setNewMcpSecret] = useState<{ rawToken: string; mcpEndpoint: string } | null>(null);
   const [mcpMsg, setMcpMsg] = useState<string | null>(null);
+  const [versionInfo, setVersionInfo] = useState<SystemVersionStatus | null>(null);
+  const [updateBusy, setUpdateBusy] = useState(false);
+  const [updateStatusMsg, setUpdateStatusMsg] = useState<string | null>(null);
   const [assistantReply, setAssistantReply] = useState<string>(
     'Tap the mic, or dictate multiple tasks at once in the Wispr Flow Pad below.'
   );
@@ -112,6 +117,7 @@ export function HomeWorkspace() {
   const callControllerRef = useRef<CallModeController | null>(null);
   const workspaceRef = useRef<HTMLElement | null>(null);
   const prevUserIdRef = useRef<string | null>(null);
+  const prevEffectUserIdRef = useRef<string | undefined>(undefined);
 
   const [speechSupport, setSpeechSupport] = useState<{
     sttSupported: boolean;
@@ -131,11 +137,20 @@ export function HomeWorkspace() {
       prevUserIdRef.current = nextUserId;
 
       if (switchedUser) {
+        setBoard({ pending: [], dueThisWeek: [], done: [], waitingForAgent: [], overdue: [] });
+        setReminderLogs([]);
+        setAgentJobs([]);
+        setSimWhatsApp([]);
+        setActiveCards([]);
+        setActiveAlerts([]);
+        setWisprTokenInput('');
         setPlansData(null);
         setMcpTokens([]);
         setNewMcpSecret(null);
         setMcpMsg(null);
         setWisprStatusMsg(null);
+        setVersionInfo(null);
+        setUpdateStatusMsg(null);
       }
 
       setUser(data.user);
@@ -163,28 +178,80 @@ export function HomeWorkspace() {
             if (prevUserIdRef.current === nextUserId) setMcpTokens([]);
           });
       }
+      void cueifyClient
+        .getSystemVersion(false)
+        .then((v) => {
+          if (prevUserIdRef.current === nextUserId) setVersionInfo(v);
+        })
+        .catch(() => {});
     } catch {
       if (cueifyClient.isRemoteServer()) {
         prevUserIdRef.current = null;
         setUser(null);
+        setBoard({ pending: [], dueThisWeek: [], done: [], waitingForAgent: [], overdue: [] });
+        setReminderLogs([]);
+        setAgentJobs([]);
+        setSimWhatsApp([]);
+        setActiveCards([]);
+        setActiveAlerts([]);
+        setWisprTokenInput('');
         setPlansData(null);
         setMcpTokens([]);
         setNewMcpSecret(null);
         setMcpMsg(null);
         setWisprStatusMsg(null);
+        setVersionInfo(null);
+        setUpdateStatusMsg(null);
       }
     }
   }, []);
 
   useEffect(() => {
+    const prev = prevEffectUserIdRef.current;
+    const next = user?.id;
+    prevEffectUserIdRef.current = next;
+
     setNewMcpSecret(null);
-    setMcpMsg(null);
-    setWisprStatusMsg(null);
-    if (!user?.id) {
+    if ((prev && !next) || (prev && next && prev !== next)) {
+      setMcpMsg(null);
+      setWisprStatusMsg(null);
+      setUpdateStatusMsg(null);
+    }
+    if (!next) {
       setPlansData(null);
       setMcpTokens([]);
+      if (cueifyClient.isRemoteServer()) {
+        setVersionInfo(null);
+      }
     }
   }, [user?.id]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    const wisprParam = url.searchParams.get('wispr');
+    if (!wisprParam) return;
+    const reason = url.searchParams.get('reason') || '';
+    url.searchParams.delete('wispr');
+    url.searchParams.delete('reason');
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+
+    setActivePanel('settings');
+    if (wisprParam === 'connected') {
+      setWisprStatusMsg('Wispr Flow MCP connected via OAuth! Click Sync Notes in your Voice Pad anytime.');
+      setAssistantReply('Wispr Flow account linked via OAuth! You can sync your Wispr notes cleanly now.');
+    } else {
+      const reasonMap: Record<string, string> = {
+        auth_required: 'Sign in above first, then tap Connect Wispr Flow.',
+        access_denied: 'Wispr Flow authorization was cancelled.',
+        oauth_discovery_failed: 'Could not reach Wispr Flow OAuth endpoints right now. You can paste a manual token below.',
+        expired_state: 'OAuth link expired. Please tap Connect Wispr Flow again.',
+        invalid_state: 'OAuth security check failed. Please retry Connect Wispr Flow.',
+        account_mismatch: 'Signed-in Cueify account changed during login. Retry Connect Wispr Flow.',
+      };
+      setWisprStatusMsg(reasonMap[reason] || 'Could not complete Wispr Flow OAuth login. Use manual token paste below as fallback.');
+    }
+  }, []);
 
   const speakWithNotice = useCallback((line: string, lang: string) => {
     const result = speakText(line, lang);
@@ -456,6 +523,36 @@ export function HomeWorkspace() {
       setMcpMsg('MCP token revoked.');
     } catch (err) {
       setMcpMsg(err instanceof Error ? err.message : 'Could not revoke MCP token.');
+    }
+  };
+
+  const handleCheckUpdates = async () => {
+    setUpdateBusy(true);
+    setUpdateStatusMsg(null);
+    try {
+      const v = await cueifyClient.getSystemVersion(true);
+      setVersionInfo(v);
+      const anyUpdate = v.server.updateAvailable || v.web.updateAvailable;
+      setUpdateStatusMsg(anyUpdate ? 'New commit detected on GitHub main.' : 'Running the latest build.');
+    } catch (err) {
+      setUpdateStatusMsg(err instanceof Error ? err.message : 'Could not check GitHub updates.');
+    } finally {
+      setUpdateBusy(false);
+    }
+  };
+
+  const handleTriggerUpdate = async () => {
+    setUpdateBusy(true);
+    setUpdateStatusMsg(null);
+    try {
+      const res = await cueifyClient.triggerSystemUpdate();
+      setUpdateStatusMsg(res.message);
+      const v = await cueifyClient.getSystemVersion(false);
+      setVersionInfo(v);
+    } catch (err) {
+      setUpdateStatusMsg(err instanceof Error ? err.message : 'Could not start update.');
+    } finally {
+      setUpdateBusy(false);
     }
   };
 
@@ -1205,38 +1302,55 @@ export function HomeWorkspace() {
                     </div>
                     <p className="mb-3 text-xs leading-relaxed text-slate-600">
                       {envStatus.mode === 'server'
-                        ? 'Save your Wispr Flow OAuth token to pull recent notes over https://api.wisprflow.ai/connect/mcp (encrypted with AES-256-GCM).'
-                        : 'Wispr Dictation Pad works right now in Demo Mode. Start cueify-server to store an encrypted Wispr OAuth token.'}
+                        ? 'Connect your Wispr Flow account in 1 click (OAuth 2.1 + PKCE) or paste a manual token below (encrypted with AES-256-GCM).'
+                        : 'Wispr Dictation Pad works right now in Demo Mode. Start cueify-server to enable 1-click Wispr Flow OAuth & note sync.'}
                     </p>
-                    {envStatus.mode === 'server' && (
-                      <form onSubmit={handleSaveWisprToken} className="flex flex-wrap gap-2">
-                        <input
-                          type="password"
-                          autoComplete="off"
-                          spellCheck={false}
-                          aria-label="Wispr Flow OAuth token"
-                          value={wisprTokenInput}
-                          onChange={(e) => setWisprTokenInput(e.target.value)}
-                          placeholder="Paste Wispr Flow OAuth access token…"
-                          className="min-h-[42px] flex-1 rounded-xl border border-slate-300 px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800"
-                        />
-                        <button
-                          type="submit"
-                          disabled={!wisprTokenInput.trim()}
-                          className="min-h-[42px] rounded-xl bg-blue-900 px-3.5 text-xs font-bold text-white hover:bg-blue-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800 disabled:opacity-50"
-                        >
-                          Save Token
-                        </button>
-                        {plansData?.wisprConnected && (
-                          <button
-                            type="button"
-                            onClick={() => void handleDisconnectWispr()}
-                            className="min-h-[42px] rounded-xl border border-red-200 bg-red-50 px-3 text-xs font-bold text-red-900 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
+                    {envStatus.mode === 'server' && !user && (
+                      <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">
+                        Sign in above to connect your Wispr Flow account.
+                      </p>
+                    )}
+                    {envStatus.mode === 'server' && user && (
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <a
+                            href={cueifyClient.getWisprOAuthStartUrl()}
+                            data-testid="wispr-oauth-connect-btn"
+                            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-blue-900 px-4 text-xs font-bold text-white hover:bg-blue-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800"
                           >
-                            Disconnect
+                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{plansData?.wisprConnected ? 'Reconnect Wispr Flow' : 'Connect Wispr Flow'}</span>
+                          </a>
+                          {plansData?.wisprConnected && (
+                            <button
+                              type="button"
+                              onClick={() => void handleDisconnectWispr()}
+                              className="min-h-[42px] rounded-xl border border-red-200 bg-red-50 px-3 text-xs font-bold text-red-900 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
+                            >
+                              Disconnect
+                            </button>
+                          )}
+                        </div>
+                        <form onSubmit={handleSaveWisprToken} className="flex flex-wrap gap-2">
+                          <input
+                            type="password"
+                            autoComplete="off"
+                            spellCheck={false}
+                            aria-label="Wispr Flow OAuth token"
+                            value={wisprTokenInput}
+                            onChange={(e) => setWisprTokenInput(e.target.value)}
+                            placeholder="Optional fallback: paste Wispr OAuth token…"
+                            className="min-h-[40px] flex-1 rounded-xl border border-slate-300 px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800"
+                          />
+                          <button
+                            type="submit"
+                            disabled={!wisprTokenInput.trim()}
+                            className="min-h-[40px] rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-800 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800 disabled:opacity-50"
+                          >
+                            Save Manual Token
                           </button>
-                        )}
-                      </form>
+                        </form>
+                      </div>
                     )}
                     {wisprStatusMsg && (
                       <p aria-live="polite" className="mt-2 text-xs font-semibold text-blue-900">
@@ -1411,6 +1525,80 @@ export function HomeWorkspace() {
                     {mcpMsg && (
                       <p aria-live="polite" className="mt-2 text-xs font-semibold text-blue-900">
                         {mcpMsg}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Auto-Update & GitHub Rolling Sync */}
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <h2 className="font-display flex items-center gap-2 text-base font-extrabold text-slate-950">
+                        <RefreshCw className="h-4 w-4 text-blue-800" aria-hidden="true" />
+                        <span>Updates &amp; GitHub Sync</span>
+                      </h2>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                          versionInfo?.server.updateAvailable || versionInfo?.web.updateAvailable
+                            ? 'bg-amber-100 text-amber-900'
+                            : 'bg-emerald-100 text-emerald-900'
+                        }`}
+                      >
+                        {versionInfo?.server.updateAvailable || versionInfo?.web.updateAvailable
+                          ? 'Update Available'
+                          : 'Up to Date'}
+                      </span>
+                    </div>
+                    <p className="mb-3 text-xs leading-relaxed text-slate-600">
+                      Checks GitHub <span className="font-mono">main</span> for new commits and triggers rolling builds while your server keeps running.
+                    </p>
+                    {versionInfo && (
+                      <div className="mb-3 grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-800 sm:grid-cols-2">
+                        <div>
+                          <span className="font-bold">Web:</span>{' '}
+                          <span className="font-mono">{versionInfo.web.currentSha}</span>
+                          {versionInfo.web.latestSha && (
+                            <span className="text-slate-500"> (latest {versionInfo.web.latestSha})</span>
+                          )}
+                        </div>
+                        <div>
+                          <span className="font-bold">Server:</span>{' '}
+                          <span className="font-mono">{versionInfo.server.currentSha}</span>
+                          {versionInfo.server.latestSha && (
+                            <span className="text-slate-500"> (latest {versionInfo.server.latestSha})</span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={updateBusy}
+                        onClick={() => void handleCheckUpdates()}
+                        className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800 disabled:opacity-50"
+                      >
+                        {updateBusy ? 'Checking…' : 'Check for Updates'}
+                      </button>
+                      {envStatus.mode === 'server' && versionInfo?.canTriggerUpdate && (
+                        <button
+                          type="button"
+                          disabled={updateBusy || Boolean(versionInfo.updateInProgress)}
+                          onClick={() => void handleTriggerUpdate()}
+                          className="min-h-[40px] rounded-xl bg-slate-900 px-3.5 text-xs font-bold text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800 disabled:opacity-50"
+                        >
+                          {versionInfo.autoUpdateRequested || versionInfo.updateInProgress
+                            ? 'Update Queued…'
+                            : 'Update Now'}
+                        </button>
+                      )}
+                    </div>
+                    {versionInfo?.lastUpdate && (
+                      <p className="mt-2 text-[11px] text-slate-500">
+                        Last update ({versionInfo.lastUpdate.status}): {versionInfo.lastUpdate.message}
+                      </p>
+                    )}
+                    {updateStatusMsg && (
+                      <p aria-live="polite" className="mt-2 text-xs font-semibold text-blue-900">
+                        {updateStatusMsg}
                       </p>
                     )}
                   </div>

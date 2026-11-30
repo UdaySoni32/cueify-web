@@ -40,6 +40,18 @@ export interface PlansResponse {
   wisprConnected: boolean;
 }
 
+export interface SystemVersionStatus {
+  deployMode: 'docker' | 'local';
+  autoUpdateRequested: boolean;
+  updateInProgress: boolean;
+  localSelfUpdateEnabled: boolean;
+  canTriggerUpdate: boolean;
+  lastUpdate: { updatedAt: string; status: string; message: string } | null;
+  server: { currentSha: string; latestSha: string | null; updateAvailable: boolean; error?: string };
+  web: { currentSha: string; latestSha: string | null; updateAvailable: boolean; error?: string };
+  checkedAt: string;
+}
+
 export interface AppStateResponse {
   user: User;
   tasks: Task[];
@@ -364,6 +376,33 @@ export const cueifyClient = {
   deleteWisprToken() {
     return requestJson<{ ok: boolean; connected: boolean }>(buildApiUrl('/wispr/token'), {
       method: 'DELETE',
+    });
+  },
+
+  getWisprOAuthStartUrl(): string {
+    return buildApiUrl('/wispr/oauth/start');
+  },
+
+  getSystemVersion(refresh = false) {
+    if (!this.isRemoteServer()) {
+      return requestJson<SystemVersionStatus>(`/api/demo/version?refresh=${refresh ? '1' : '0'}`, {
+        cache: 'no-store',
+      });
+    }
+    const webSha = process.env.NEXT_PUBLIC_BUILD_SHA || '';
+    const params = new URLSearchParams({
+      refresh: refresh ? '1' : '0',
+      webSha,
+    });
+    return requestJson<SystemVersionStatus>(buildApiUrl(`/system/version?${params.toString()}`), {
+      cache: 'no-store',
+    });
+  },
+
+  triggerSystemUpdate() {
+    return requestJson<{ status: number; ok: boolean; mode: string; message: string }>(buildApiUrl('/system/update'), {
+      method: 'POST',
+      body: JSON.stringify({}),
     });
   },
 

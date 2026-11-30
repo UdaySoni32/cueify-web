@@ -5,6 +5,7 @@ services:
       args:
         NEXT_PUBLIC_CUEIFY_API_URL: ${NEXT_PUBLIC_CUEIFY_API_URL:-}
         NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY:-}
+        BUILD_SHA: ${BUILD_SHA:-unknown}
     ports:
       - "3000:3000"
     env_file:
