@@ -66,8 +66,17 @@ test.describe('Cueify Home, Workspace & Analysis Verification', () => {
     await expect(page.getByText(/Email & Phone Account Sync/i)).toBeVisible();
     await expect(page.getByText(/Google OAuth: Key not set/i)).toBeHidden();
     await expect(page.getByText(/Link Wispr Flow MCP Account/i)).toBeVisible();
+    await expect(page.getByText(/Cueify MCP Server \(Your Agents\)/i)).toBeVisible();
     await expect(page.getByText(/Key not set/i).first()).toBeVisible();
     await expect(page.getByText(/Starter \/ Student/i)).toBeVisible();
+
+    const manifestRes = await page.request.get('/manifest.webmanifest');
+    expect(manifestRes.status()).toBe(200);
+    const manifestJson = (await manifestRes.json()) as { short_name: string };
+    expect(manifestJson.short_name).toBe('Cueify');
+    const swRes = await page.request.get('/sw.js');
+    expect(swRes.status()).toBe(200);
+
     await page.getByTestId('delete-my-data-btn').click();
 
     expect(consoleErrors).toEqual([]);

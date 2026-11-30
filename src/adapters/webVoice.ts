@@ -187,3 +187,55 @@ export function showCueBrowserNotification(title: string, body: string): boolean
   new Notification(title, { body, tag: `cue-${title}` });
   return true;
 }
+
+function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const buffer = new ArrayBuffer(rawData.length);
+  const outputArray = new Uint8Array(buffer);
+  for (let i = 0; i < rawData.length; i++) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+export async function subscribeBrowserWebPush(vapidPublicKey: string): Promise<{
+  ok: true;
+  subscription: { endpoint: string; keys: { p256dh: string; auth: string } };
+} | { ok: false; reason: string }> {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+    return { ok: false, reason: 'Push notifications are not supported in this browser.' };
+  }
+  const cleanKey = vapidPublicKey.trim();
+  if (!cleanKey) {
+    return { ok: false, reason: 'NEXT_PUBLIC_VAPID_PUBLIC_KEY is not set for Web Push.' };
+  }
+  try {
+    const reg = await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(cleanKey),
+      });
+    }
+    const json = sub.toJSON();
+    if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
+      return { ok: false, reason: 'Browser failed to provide Web Push keys.' };
+    }
+    return {
+      ok: true,
+      subscription: {
+        endpoint: json.endpoint,
+        keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+      },
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      reason: err instanceof Error ? err.message : 'Failed to subscribe to browser Web Push.',
+    };
+  }
+}

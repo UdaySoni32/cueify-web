@@ -5,11 +5,18 @@ export const metadata: Metadata = {
   title: 'Cueify (cueify.in) — Voice-First Task & Reminder Assistant',
   description:
     'Say it once. Cueify remembers. Multilingual Hinglish, English, Telugu & Tamil voice task manager powered by Wispr Flow, Sarvam AI, and WhatsApp reminders.',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Cueify',
+  },
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  themeColor: '#0B1533',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

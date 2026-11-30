@@ -30,6 +30,7 @@ import {
   requestBrowserNotificationPermission,
   showCueBrowserNotification,
   speakText,
+  subscribeBrowserWebPush,
 } from '@/adapters/webVoice';
 import { AuthPanel } from '@/components/AuthPanel';
 import { TopNav } from '@/components/TopNav';
@@ -90,6 +91,12 @@ export function HomeWorkspace() {
   const [plansData, setPlansData] = useState<PlansResponse | null>(null);
   const [wisprTokenInput, setWisprTokenInput] = useState('');
   const [wisprStatusMsg, setWisprStatusMsg] = useState<string | null>(null);
+  const [mcpTokens, setMcpTokens] = useState<
+    Array<{ id: string; label: string; scopes: string; last_used_at: string | null; created_at: string }>
+  >([]);
+  const [mcpLabelInput, setMcpLabelInput] = useState('Claude / Cursor Agent');
+  const [newMcpSecret, setNewMcpSecret] = useState<{ rawToken: string; mcpEndpoint: string } | null>(null);
+  const [mcpMsg, setMcpMsg] = useState<string | null>(null);
   const [assistantReply, setAssistantReply] = useState<string>(
     'Tap the mic, or dictate multiple tasks at once in the Wispr Flow Pad below.'
   );
@@ -104,6 +111,7 @@ export function HomeWorkspace() {
   const micCancelledRef = useRef(false);
   const callControllerRef = useRef<CallModeController | null>(null);
   const workspaceRef = useRef<HTMLElement | null>(null);
+  const prevUserIdRef = useRef<string | null>(null);
 
   const [speechSupport, setSpeechSupport] = useState<{
     sttSupported: boolean;
@@ -118,6 +126,18 @@ export function HomeWorkspace() {
   const fetchState = useCallback(async () => {
     try {
       const data = await cueifyClient.getState('demo-student');
+      const nextUserId = data.user?.id ?? null;
+      const switchedUser = prevUserIdRef.current !== null && prevUserIdRef.current !== nextUserId;
+      prevUserIdRef.current = nextUserId;
+
+      if (switchedUser) {
+        setPlansData(null);
+        setMcpTokens([]);
+        setNewMcpSecret(null);
+        setMcpMsg(null);
+        setWisprStatusMsg(null);
+      }
+
       setUser(data.user);
       setBoard(data.board);
       setReminderLogs(data.reminderLogs);
@@ -127,14 +147,44 @@ export function HomeWorkspace() {
       if (data.user?.language) setSelectedLang(data.user.language);
       void cueifyClient
         .getPlans(data.user.id)
-        .then((p) => setPlansData(p))
-        .catch(() => {});
+        .then((p) => {
+          if (prevUserIdRef.current === nextUserId) setPlansData(p);
+        })
+        .catch(() => {
+          if (prevUserIdRef.current === nextUserId) setPlansData(null);
+        });
+      if (cueifyClient.isRemoteServer()) {
+        void cueifyClient
+          .listMcpTokens()
+          .then((res) => {
+            if (prevUserIdRef.current === nextUserId) setMcpTokens(res.tokens);
+          })
+          .catch(() => {
+            if (prevUserIdRef.current === nextUserId) setMcpTokens([]);
+          });
+      }
     } catch {
       if (cueifyClient.isRemoteServer()) {
+        prevUserIdRef.current = null;
         setUser(null);
+        setPlansData(null);
+        setMcpTokens([]);
+        setNewMcpSecret(null);
+        setMcpMsg(null);
+        setWisprStatusMsg(null);
       }
     }
   }, []);
+
+  useEffect(() => {
+    setNewMcpSecret(null);
+    setMcpMsg(null);
+    setWisprStatusMsg(null);
+    if (!user?.id) {
+      setPlansData(null);
+      setMcpTokens([]);
+    }
+  }, [user?.id]);
 
   const speakWithNotice = useCallback((line: string, lang: string) => {
     const result = speakText(line, lang);
@@ -251,6 +301,8 @@ export function HomeWorkspace() {
 
         if (data.output.deletedData) {
           setActiveAlerts([]);
+          setNewMcpSecret(null);
+          setMcpTokens([]);
           await fetchState();
         }
 
@@ -378,6 +430,32 @@ export function HomeWorkspace() {
       await fetchState();
     } catch (err) {
       setWisprStatusMsg(err instanceof Error ? err.message : 'Could not remove Wispr token.');
+    }
+  };
+
+  const handleCreateMcpToken = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mcpLabelInput.trim()) return;
+    setMcpMsg(null);
+    try {
+      const res = await cueifyClient.createMcpToken(mcpLabelInput.trim());
+      setNewMcpSecret({ rawToken: res.rawToken, mcpEndpoint: res.mcpEndpoint });
+      setMcpTokens((prev) => [res.tokenRecord, ...prev]);
+      setMcpMsg('New Cueify MCP token created. Copy it now—it is shown only once.');
+    } catch (err) {
+      setMcpMsg(err instanceof Error ? err.message : 'Could not create MCP token.');
+    }
+  };
+
+  const handleRevokeMcpToken = async (id: string) => {
+    setMcpMsg(null);
+    try {
+      await cueifyClient.deleteMcpToken(id);
+      setMcpTokens((prev) => prev.filter((t) => t.id !== id));
+      setNewMcpSecret(null);
+      setMcpMsg('MCP token revoked.');
+    } catch (err) {
+      setMcpMsg(err instanceof Error ? err.message : 'Could not revoke MCP token.');
     }
   };
 
@@ -1231,14 +1309,110 @@ export function HomeWorkspace() {
                       <button
                         type="button"
                         onClick={async () => {
-                          const p = await requestBrowserNotificationPermission();
-                          setAssistantReply(`Browser notification permission: ${p}`);
+                          try {
+                            const p = await requestBrowserNotificationPermission();
+                            if (p === 'granted' && cueifyClient.isRemoteServer()) {
+                              const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || '';
+                              const subRes = await subscribeBrowserWebPush(vapidKey);
+                              if (subRes.ok) {
+                                await cueifyClient.subscribePush(subRes.subscription);
+                                setAssistantReply('Browser notifications and background Web Push enabled.');
+                                return;
+                              }
+                              setAssistantReply(`Browser notifications granted (${subRes.reason}).`);
+                              return;
+                            }
+                            setAssistantReply(`Browser notification permission: ${p}`);
+                          } catch (err) {
+                            setAssistantReply(
+                              err instanceof Error ? err.message : 'Could not enable browser push notifications.'
+                            );
+                          }
                         }}
                         className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm font-bold text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800"
                       >
-                        Enable Browser Notifications
+                        Enable Browser Notifications &amp; Push
                       </button>
                     </div>
+                  </div>
+
+                  {/* Cueify MCP Server Token Management */}
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <h2 className="font-display text-base font-extrabold text-slate-950">
+                        Cueify MCP Server (Your Agents)
+                      </h2>
+                      <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-900">
+                        POST /mcp
+                      </span>
+                    </div>
+                    <p className="mb-3 text-xs leading-relaxed text-slate-600">
+                      {envStatus.mode === 'server'
+                        ? 'Generate scoped personal access tokens so Claude, Cursor, Codex, or your own agents can read/add/complete Cueify tasks safely.'
+                        : 'Connect cueify-server to mint personal tokens for linking Claude, Cursor, or custom AI agents to your Cueify board.'}
+                    </p>
+                    {envStatus.mode === 'server' && !user && (
+                      <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">
+                        Sign in above to mint or manage personal Cueify MCP tokens.
+                      </p>
+                    )}
+                    {envStatus.mode === 'server' && user && (
+                      <>
+                        <form onSubmit={handleCreateMcpToken} className="flex flex-wrap gap-2">
+                          <input
+                            type="text"
+                            maxLength={60}
+                            aria-label="MCP token label"
+                            value={mcpLabelInput}
+                            onChange={(e) => setMcpLabelInput(e.target.value)}
+                            placeholder="Agent label (e.g. Claude Desktop)…"
+                            className="min-h-[40px] flex-1 rounded-xl border border-slate-300 px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800"
+                          />
+                          <button
+                            type="submit"
+                            className="min-h-[40px] rounded-xl bg-slate-900 px-3.5 text-xs font-bold text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800"
+                          >
+                            Mint Token
+                          </button>
+                        </form>
+
+                        {newMcpSecret && (
+                          <div className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-xs text-emerald-950">
+                            <p className="font-bold">Endpoint: {newMcpSecret.mcpEndpoint}</p>
+                            <p className="mt-1 break-all font-mono text-[11px]">
+                              Bearer {newMcpSecret.rawToken}
+                            </p>
+                          </div>
+                        )}
+
+                        {mcpTokens.length > 0 && (
+                          <ul className="mt-3 space-y-1.5 text-xs">
+                            {mcpTokens.map((t) => (
+                              <li
+                                key={t.id}
+                                className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
+                              >
+                                <span className="font-semibold text-slate-800">
+                                  {t.label} ({t.scopes})
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleRevokeMcpToken(t.id)}
+                                  className="rounded px-2 py-1 text-xs font-bold text-red-700 hover:bg-red-100"
+                                >
+                                  Revoke
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </>
+                    )}
+                    {mcpMsg && (
+                      <p aria-live="polite" className="mt-2 text-xs font-semibold text-blue-900">
+                        {mcpMsg}
+                      </p>
+                    )}
                   </div>
 
                   {/* Privacy & Keys Status */}
@@ -1310,7 +1484,8 @@ export function HomeWorkspace() {
                     {plansData && (
                       <div className="text-xs text-slate-700">
                         <p className="tabular-nums font-semibold">
-                          Usage: {plansData.usage.llmCallsToday} LLM today • {plansData.usage.sttSecondsMonth}s Sarvam STT this month
+                          Usage: {plansData.usage.llmCallsToday} LLM today • {plansData.usage.mcpCallsToday ?? 0} MCP today •{' '}
+                          {plansData.usage.sttSecondsMonth}s Sarvam STT this month
                         </p>
                         <ul className="mt-2.5 grid gap-2 sm:grid-cols-2">
                           {plansData.plans.map((p) => (

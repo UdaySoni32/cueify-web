@@ -366,4 +366,40 @@ export const cueifyClient = {
       method: 'DELETE',
     });
   },
+
+  subscribePush(subscription: { endpoint: string; keys: { p256dh: string; auth: string } }) {
+    return requestJson<{ ok: boolean }>(buildApiUrl('/push/subscribe'), {
+      method: 'POST',
+      body: JSON.stringify(subscription),
+    });
+  },
+
+  listMcpTokens() {
+    return requestJson<{
+      tokens: Array<{
+        id: string;
+        label: string;
+        scopes: string;
+        last_used_at: string | null;
+        created_at: string;
+      }>;
+    }>(buildApiUrl('/mcp/tokens'), { cache: 'no-store' });
+  },
+
+  createMcpToken(label: string) {
+    return requestJson<{
+      tokenRecord: { id: string; label: string; scopes: string; last_used_at: string | null; created_at: string };
+      rawToken: string;
+      mcpEndpoint: string;
+    }>(buildApiUrl('/mcp/tokens'), {
+      method: 'POST',
+      body: JSON.stringify({ label }),
+    });
+  },
+
+  deleteMcpToken(id: string) {
+    return requestJson<{ ok: boolean }>(buildApiUrl(`/mcp/tokens/${encodeURIComponent(id)}`), {
+      method: 'DELETE',
+    });
+  },
 };

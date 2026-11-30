@@ -1,0 +1,19 @@
+{
+  "name": "Cueify — Voice Task & Reminder Assistant",
+  "short_name": "Cueify",
+  "description": "Say it once. Cueify remembers. Multilingual Hinglish & English voice tasks synced across laptop, mobile PWA, Web Push & Wispr Flow.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0B1533",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
