@@ -1730,7 +1730,17 @@ export function HomeWorkspace() {
                     <button
                       type="button"
                       data-testid="delete-my-data-btn"
-                      onClick={() => void sendToCore({ text: 'delete my data', channel: 'web' })}
+                      onClick={() => {
+                        const ok = window.confirm(
+                          'Permanently delete ALL your tasks, reminders and account data? This cannot be undone.'
+                        );
+                        if (!ok) return;
+                        void (async () => {
+                          // Server requires an explicit two-step confirmation for deletion.
+                          await sendToCore({ text: 'delete my data', channel: 'web', silentSpeak: true });
+                          await sendToCore({ text: 'yes delete', channel: 'web' });
+                        })();
+                      }}
                       className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-red-700 px-4 text-sm font-bold text-white transition-colors hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />

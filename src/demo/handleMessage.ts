@@ -40,11 +40,41 @@ import {
 } from './store';
 import type { CoreInput, CoreOutput, ExtractionResult, Importance, Task } from './types';
 
+function normalizeCommand(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[.!?,;:'"]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Only the WHOLE message counts as a delete request (never a substring of a task sentence). */
 function isDeleteDataCommand(text: string): boolean {
-  const lower = text.toLowerCase();
-  return /\b(delete my data|delete all my data|erase my data|mera data delete|sab delete karo|wipe my data)\b/.test(
-    lower
+  const t = normalizeCommand(text);
+  return /^(?:please )?(?:delete|erase|wipe) (?:all )?(?:of )?my data$|^mera (?:saara |sara |pura )?data delete (?:karo|kar do)$|^(?:mera )?sab(?: kuch)? delete (?:karo|kar do)$/.test(
+    t
   );
+}
+
+function isDeleteConfirmation(text: string): boolean {
+  const t = normalizeCommand(text);
+  return /^(?:yes delete(?: everything| my data| all)?|confirm delete|delete everything|haan delete (?:karo|kar do)|haan sab delete (?:karo|kar do))$/.test(
+    t
+  );
+}
+
+const SESSION_TTL_MS = 30 * 60 * 1000;
+const DELETE_CONFIRM_TTL_MS = 5 * 60 * 1000;
+
+function sessionAgeMs(session: { updated_at: string }, now: Date): number {
+  const ms = Date.parse(session.updated_at);
+  return Number.isNaN(ms) ? Infinity : now.getTime() - ms;
+}
+
+/** A follow-up reply that is itself a complete new task should not be swallowed as the answer. */
+function looksLikeNewTask(text: string): boolean {
+  const words = text.trim().split(/\s+/).length;
+  return words >= 6 && /\b(karna|karni|karne|submit|call|buy|pay|lena|leni|dena|lana|jana|bharni|bharna|remind)\b/i.test(text);
 }
 
 function isAcknowledgeCommand(text: string): { action: 'done' | 'snooze' | 'not_today'; query?: string } | null {
@@ -63,18 +93,48 @@ function isAcknowledgeCommand(text: string): { action: 'done' | 'snooze' | 'not_
   return null;
 }
 
-function findMatchingPendingTask(tasks: Task[], query?: string): Task | null {
+const ACK_STOPWORDS = new Set(['the', 'a', 'an', 'my', 'task', 'wala', 'wali', 'ko', 'ka', 'ki', 'ke', 'hai', 'kar', 'diya']);
+
+function significantTokens(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9\u0900-\u097f]+/)
+    .filter((w) => w.length >= 3 && !ACK_STOPWORDS.has(w));
+}
+
+/**
+ * Resolve which task a "done/snooze" command refers to.
+ * - With a query: only a task whose title clearly matches (never "the first pending task").
+ * - Without a query: the task reminded in the last 24h, or the only pending task.
+ */
+function findMatchingPendingTask(
+  tasks: Task[],
+  query: string | undefined,
+  now: Date
+): { task: Task } | { reason: 'none' | 'ambiguous' | 'no_match' } {
   const pending = tasks.filter((t) => t.status === 'pending' || t.status === 'snoozed');
-  if (pending.length === 0) return null;
+  if (pending.length === 0) return { reason: 'none' };
   if (!query) {
-    // Prefer most recently reminded, otherwise soonest due
-    const reminded = pending
-      .filter((t) => t.last_reminded_at)
+    const recent = pending
+      .filter((t) => t.last_reminded_at && now.getTime() - Date.parse(t.last_reminded_at) < 24 * 3600 * 1000)
       .sort((a, b) => Date.parse(b.last_reminded_at!) - Date.parse(a.last_reminded_at!));
-    return reminded[0] ?? pending[0];
+    if (recent[0]) return { task: recent[0] };
+    if (pending.length === 1) return { task: pending[0] };
+    return { reason: 'ambiguous' };
   }
   const q = query.toLowerCase();
-  return pending.find((t) => `${t.title} ${t.note}`.toLowerCase().includes(q)) ?? pending[0];
+  const qTokens = new Set(significantTokens(q));
+  let best: { task: Task; score: number } | null = null;
+  for (const t of pending) {
+    const title = t.title.toLowerCase();
+    if (title === q || title.includes(q)) return { task: t };
+    const titleTokens = significantTokens(title);
+    if (titleTokens.length === 0) continue;
+    const hits = titleTokens.filter((w) => qTokens.has(w)).length;
+    const score = hits / titleTokens.length;
+    if (score >= 0.6 && (!best || score > best.score)) best = { task: t, score };
+  }
+  return best ? { task: best.task } : { reason: 'no_match' };
 }
 
 function formatClarifyingQuestion(missingField: 'due_at' | 'importance', language: string): string {
@@ -108,22 +168,52 @@ export async function handleMessage(input: CoreInput): Promise<CoreOutput> {
     updateUser(user.id, { last_whatsapp_inbound_at: now.toISOString() });
   }
 
-  // 1. Delete-my-data privacy command
-  if (!input.action && isDeleteDataCommand(rawText)) {
-    deleteUserData(user.id);
-    const msg =
-      detectedLang === 'hi-IN' || detectedLang === 'hinglish'
+  // 1. Delete-my-data privacy command: requires an explicit confirmation, and never via WhatsApp
+  const isHindiReply = detectedLang === 'hi-IN' || detectedLang === 'hinglish';
+  const plainReply = (msg: string): CoreOutput => ({
+    replyText: msg,
+    spokenLine: msg,
+    language: detectedLang,
+    languageTier: tier,
+    cards: [],
+    taskChanges: {},
+  });
+  const isWhatsAppChannel = input.channel === 'whatsapp_text' || input.channel === 'whatsapp_voice';
+  const pendingDelete = getSession(user.id);
+  if (pendingDelete.mode === 'awaiting_delete_confirm') {
+    clearSession(user.id);
+    if (
+      !input.action &&
+      !isWhatsAppChannel &&
+      sessionAgeMs(pendingDelete, now) < DELETE_CONFIRM_TTL_MS &&
+      isDeleteConfirmation(rawText)
+    ) {
+      deleteUserData(user.id);
+      const msg = isHindiReply
         ? 'Aapka saara data aur sabhi tasks delete kar diye gaye hain.'
         : 'All your tasks, logs, and personal data have been deleted.';
-    return {
-      replyText: msg,
-      spokenLine: msg,
-      language: detectedLang,
-      languageTier: tier,
-      cards: [],
-      taskChanges: { deletedAll: true },
-      deletedData: true,
-    };
+      return {
+        ...plainReply(msg),
+        taskChanges: { deletedAll: true },
+        deletedData: true,
+      };
+    }
+    // Anything else cancels the deletion and is handled as a normal message below.
+  }
+  if (!input.action && isDeleteDataCommand(rawText)) {
+    if (isWhatsAppChannel) {
+      return plainReply(
+        isHindiReply
+          ? 'Suraksha ke liye data delete sirf Cueify app ke Settings se ho sakta hai.'
+          : 'For your safety, deleting your data is only possible inside the Cueify app (Settings).'
+      );
+    }
+    saveSession({ user_id: user.id, mode: 'awaiting_delete_confirm', updated_at: now.toISOString() });
+    return plainReply(
+      isHindiReply
+        ? 'Kya aap pakka apna saara data aur sabhi tasks hamesha ke liye delete karna chahte hain? Confirm karne ke liye "haan delete karo" likhein. Kuch aur likhne par cancel ho jayega.'
+        : 'This permanently deletes ALL your tasks and data. Reply "yes delete" within 5 minutes to confirm. Anything else cancels.'
+    );
   }
 
   // 2. Explicit UI / A2UI button actions
@@ -161,7 +251,12 @@ export async function handleMessage(input: CoreInput): Promise<CoreOutput> {
   }
 
   // 4. Pending session continuations (confirmation / clarifying follow-up / agent approval)
-  const session = getSession(user.id);
+  let session = getSession(user.id);
+  if (session.mode !== 'idle' && sessionAgeMs(session, now) > SESSION_TTL_MS) {
+    clearSession(user.id);
+    session = getSession(user.id);
+  }
+
 
   if (session.mode === 'awaiting_agent_approval' && session.pending_task_id) {
     const task = getTask(session.pending_task_id);
@@ -231,22 +326,35 @@ export async function handleMessage(input: CoreInput): Promise<CoreOutput> {
     }
   }
 
-  if (session.mode === 'awaiting_followup' && session.draft) {
+  if (session.mode === 'awaiting_followup' && session.draft && looksLikeNewTask(rawText)) {
+    clearSession(user.id); // The user moved on to a new task; don't hijack it as the answer.
+  } else if (session.mode === 'awaiting_followup' && session.draft) {
     return applyFollowupAnswer(user.id, session.draft, rawText, input.channel, detectedLang, now);
   }
 
-  // 5. Done / Snooze / Not today by voice or WhatsApp reply
-  const ack = isAcknowledgeCommand(rawText);
-  if (ack) {
-    const tasks = listTasks(user.id);
-    const target = findMatchingPendingTask(tasks, ack.query);
-    if (!target) {
+  // 5. Done / Snooze / Not today by voice or WhatsApp reply.
+  //    "Complete the lab record by tomorrow" is a NEW task (it has a deadline), not an acknowledgement.
+  let ack = isAcknowledgeCommand(rawText);
+  if (ack?.query && (resolveDateTimeIST(ack.query, now) !== null || /\b(by|tak|before|until|till)\b/i.test(ack.query))) {
+    ack = null;
+  }
+  const ackMatch = ack ? findMatchingPendingTask(listTasks(user.id), ack.query, now) : null;
+  if (ack && ackMatch && 'reason' in ackMatch && ackMatch.reason === 'no_match') {
+    ack = null; // e.g. "finish maths homework" with no such task -> treat as a new task
+  }
+  if (ack && ackMatch) {
+    if ('reason' in ackMatch) {
       const msg =
-        detectedLang === 'hi-IN' || detectedLang === 'hinglish'
-          ? 'Abhi koi pending task nahi mila.'
-          : 'You have no pending tasks to update.';
+        ackMatch.reason === 'none'
+          ? isHindiReply
+            ? 'Abhi koi pending task nahi mila.'
+            : 'You have no pending tasks to update.'
+          : isHindiReply
+            ? 'Kaunsa task? Jaise: "done DBMS assignment".'
+            : 'Which task? Say it with the name, e.g. "done DBMS assignment".';
       return { replyText: msg, spokenLine: msg, language: detectedLang, languageTier: tier, cards: [], taskChanges: {} };
     }
+    const target = ackMatch.task;
     const updated = acknowledgeTask(target.id, ack.action, now);
     const actionLabel = ack.action === 'done' ? 'marked done' : ack.action === 'not_today' ? 'moved to tomorrow' : 'snoozed for 30 minutes';
     const msg =

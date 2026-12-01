@@ -170,7 +170,13 @@ export interface CueCardPayload {
 
 export interface PendingSession {
   user_id: string;
-  mode: 'idle' | 'awaiting_followup' | 'awaiting_confirmation' | 'awaiting_agent_approval' | 'awaiting_consent';
+  mode:
+    | 'idle'
+    | 'awaiting_followup'
+    | 'awaiting_confirmation'
+    | 'awaiting_agent_approval'
+    | 'awaiting_consent'
+    | 'awaiting_delete_confirm';
   draft?: ExtractionResult;
   pending_task_id?: string;
   pending_card?: CueCardPayload;

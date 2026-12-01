@@ -59,13 +59,22 @@ export function isWeeklySummaryQuery(text: string): boolean {
   return /\b(weekly\s*summary|week\s*summary|hafte\s*ka\s*summary|hafta\s*summary|summary\s*batao|mera\s*summary)\b/.test(lower);
 }
 
+/** Question form: "?", or a question/command word. Task sentences ("...karna hai") are not questions. */
+function isQuestionForm(lower: string): boolean {
+  return /\?|\b(kya|kaun|kaunse|kitne|what|which|show|list|tell me|how many|batao|bata do|dikhao|summary)\b/.test(lower);
+}
+
 export function isBoardQuestion(text: string): boolean {
   const lower = text.toLowerCase();
+  if (isWeeklySummaryQuery(lower)) return true;
+  // Unambiguous question phrases
+  if (/\b(kya baaki hai|kya baki hai|what is left|what's left|what is due|kya complete|what did i finish)\b/.test(lower)) {
+    return true;
+  }
+  // Ambiguous keywords ("is hafte", "overdue", "aaj kya"...) only count when phrased as a question
   return (
-    isWeeklySummaryQuery(lower) ||
-    /\b(kya baaki hai|kya baki hai|what is left|what's left|what is due|due today|due this week|aaj kya|is hafte|overdue|pending tasks|finished this week|kya complete|what did i finish)\b/.test(
-      lower
-    )
+    /\b(due today|due this week|aaj kya|is hafte|overdue|pending tasks|finished this week)\b/.test(lower) &&
+    isQuestionForm(lower)
   );
 }
 
@@ -73,8 +82,8 @@ export function extractSearchQuery(text: string): string | null {
   const lower = text.trim();
   const patterns = [
     /what did i say about\s+(.+?)[\?\.]*$/i,
-    /search\s+(?:for\s+)?(.+?)[\?\.]*$/i,
-    /find\s+(?:tasks?\s+(?:about|for)\s+)?(.+?)[\?\.]*$/i,
+    /^(?:please\s+)?search\s+(?:for\s+)?(.+?)[\?\.]*$/i,
+    /^(?:please\s+)?find\s+(?:my\s+)?(?:tasks?\s+(?:about|for)\s+)?(.+?)[\?\.]*$/i,
     /(.+?)\s+ke baare mein\s+(?:kya|bola|likha)/i,
     /kya bola\s+(.+?)[\?\.]*$/i,
   ];
